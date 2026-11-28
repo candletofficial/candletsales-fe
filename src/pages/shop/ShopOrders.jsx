@@ -106,6 +106,15 @@ export default function ShopOrders() {
     return !isPaidTransfer && (dStatus === 'pending' || dStatus === 'confirmed');
   };
 
+  const transferPaymentLabel = (order, withMethod = false) => {
+    const prefix = withMethod ? 'Chuyển khoản — ' : '';
+    if (order.payment_status === 'refunded') return `${prefix}Đã hoàn tiền`;
+    if (order.payment_status === 'refund_pending') return `${prefix}Chờ hoàn tiền`;
+    if (order.payment_status === 'paid') return `${prefix}Đã thanh toán`;
+    if (order.status === 'returned' || order.delivery_status === 'returned') return `${prefix}Chưa thu tiền`;
+    return `${prefix}Chờ xác nhận`;
+  };
+
   // Đếm số lượng đơn theo từng trạng thái để hiển thị badge trên tab
   const counts = useMemo(() => {
     const c = { all: orders.length, pending: 0, confirmed: 0, shipping: 0, delivered: 0, cancelled: 0 };
@@ -598,12 +607,14 @@ export default function ShopOrders() {
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold ${
                           order.payment_status === 'refunded'
                             ? 'bg-stone-100 text-stone-600 border border-stone-200'
+                            : order.payment_status === 'refund_pending'
+                              ? 'bg-orange-50 text-orange-700 border border-orange-200'
                             : order.payment_status === 'paid'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}>
-                          <i className={`ph-bold ${order.payment_status === 'refunded' ? 'ph-arrow-u-up-left' : order.payment_status === 'paid' ? 'ph-check-circle' : 'ph-clock'}`}></i>
-                          {order.payment_status === 'refunded' ? 'Đã hoàn tiền' : order.payment_status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
+                          <i className={`ph-bold ${order.payment_status === 'refunded' ? 'ph-arrow-u-up-left' : order.payment_status === 'paid' ? 'ph-check-circle' : order.payment_status === 'refund_pending' ? 'ph-arrows-counter-clockwise' : 'ph-clock'}`}></i>
+                          {transferPaymentLabel(order)}
                         </span>
                       )}
 
@@ -830,7 +841,7 @@ export default function ShopOrders() {
                       <div className="text-[11px] text-stone-500 flex items-center gap-2 pt-0.5">
                         <span className={`font-medium ${order.payment_method === 'transfer' ? 'text-emerald-700' : 'text-stone-700'}`}>
                           {order.payment_method === 'transfer'
-                            ? (order.payment_status === 'refunded' ? 'Chuyển khoản — Đã hoàn tiền' : order.payment_status === 'paid' ? 'Chuyển khoản — Đã thanh toán' : 'Chuyển khoản — Chờ xác nhận')
+                            ? transferPaymentLabel(order, true)
                             : 'COD (Thanh toán khi nhận)'}
                         </span>
                         <span>•</span>
@@ -1006,7 +1017,7 @@ export default function ShopOrders() {
                 </p>
                 <p className="text-[11px] text-stone-400 pt-1">
                   Phương thức: {selectedOrderDetail.payment_method === 'transfer'
-                    ? (selectedOrderDetail.payment_status === 'refunded' ? 'Chuyển khoản — Đã hoàn tiền' : selectedOrderDetail.payment_status === 'paid' ? 'Chuyển khoản — Đã thanh toán' : 'Chuyển khoản — Chờ xác nhận')
+                    ? transferPaymentLabel(selectedOrderDetail, true)
                     : 'COD (Thanh toán khi nhận hàng)'} • Vận chuyển:{' '}
                   {selectedOrderDetail.shippingMethod === 'express' ? 'Hỏa tốc' : 'Tiêu chuẩn'}
                 </p>

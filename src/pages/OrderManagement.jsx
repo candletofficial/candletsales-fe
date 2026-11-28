@@ -3135,7 +3135,10 @@ export default function OrderManagement() {
                     const isReturned = order.status === 'returned' || order.delivery_status === 'returned';
                     const isCancelled = order.status === 'cancelled' || order.delivery_status === 'cancelled';
                     const isManualTransfer = order.payment_method === 'transfer' && order.source !== 'website';
-                    const isTransferPaid = order.payment_status === 'paid' || isManualTransfer;
+                    const isRefundPending = order.payment_status === 'refund_pending'
+                      || (isReturned && order.payment_status === 'paid');
+                    const isTransferPaid = ['paid', 'refund_pending'].includes(order.payment_status)
+                      || (isManualTransfer && !['failed', 'refunded'].includes(order.payment_status));
 
                     return (
                       <tr
@@ -3272,15 +3275,21 @@ export default function OrderManagement() {
                             <span className={`block mt-1 text-[10px] font-bold uppercase ${
                               order.payment_status === 'refunded'
                                 ? 'text-stone-500'
+                                : isRefundPending
+                                  ? 'text-orange-600'
                                 : isTransferPaid
                                   ? 'text-emerald-600'
                                   : 'text-amber-600'
                             }`}>
                               {order.payment_status === 'refunded'
                                 ? '↩ Đã hoàn tiền'
+                                : isRefundPending
+                                  ? '↩ Chờ hoàn tiền'
                                 : isTransferPaid
                                   ? '✓ Đã nhận tiền'
-                                  : 'Chờ SePay xác nhận'}
+                                  : isReturned
+                                    ? 'Không phát sinh thanh toán'
+                                    : 'Chờ SePay xác nhận'}
                             </span>
                           )}
                           {order.payment_method === 'transfer' && !['shopee', 'tiktok'].includes(order.source) && order.payment_status === 'refunded' && order.refund_transaction_id && (
@@ -3377,6 +3386,20 @@ export default function OrderManagement() {
                                 )}
                               </>
                             )}
+                            {isReturned && (
+                              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase ${
+                                order.payment_status === 'refunded'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : isRefundPending
+                                    ? 'border-orange-200 bg-orange-50 text-orange-700'
+                                    : 'border-stone-200 bg-stone-50 text-stone-500'
+                              }`}>
+                                <span className="material-symbols-outlined text-[12px]">
+                                  {order.payment_status === 'refunded' ? 'price_check' : isRefundPending ? 'currency_exchange' : 'money_off'}
+                                </span>
+                                {order.payment_status === 'refunded' ? 'Đã hoàn tiền' : isRefundPending ? 'Chờ hoàn tiền' : 'Chưa thu tiền'}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -3393,7 +3416,7 @@ export default function OrderManagement() {
                         {/* 7. Thao tác */}
                         <td className="px-4 py-3.5 text-center align-middle">
                           <div className="flex items-center justify-center gap-1.5">
-                            {order.payment_method === 'transfer' && isTransferPaid && (order.status === 'cancelled' || order.delivery_status === 'cancelled') && (
+                            {order.payment_method === 'transfer' && isTransferPaid && (isCancelled || isReturned) && order.payment_status !== 'refunded' && (
                               <button
                                 type="button"
                                 onClick={(e) => {
