@@ -3134,7 +3134,8 @@ export default function OrderManagement() {
                     const isReturning = order.delivery_status === 'returning';
                     const isReturned = order.status === 'returned' || order.delivery_status === 'returned';
                     const isCancelled = order.status === 'cancelled' || order.delivery_status === 'cancelled';
-                    const isManualTransfer = order.payment_method === 'transfer' && order.source !== 'website';
+                    const isMarketplaceOrder = ['shopee', 'tiktok'].includes(order.source);
+                    const isManualTransfer = order.payment_method === 'transfer' && order.source !== 'website' && !isMarketplaceOrder;
                     const isRefundPending = order.payment_status === 'refund_pending'
                       || (isReturned && order.payment_status === 'paid');
                     const isTransferPaid = ['paid', 'refund_pending'].includes(order.payment_status)
@@ -3416,7 +3417,7 @@ export default function OrderManagement() {
                         {/* 7. Thao tác */}
                         <td className="px-4 py-3.5 text-center align-middle">
                           <div className="flex items-center justify-center gap-1.5">
-                            {order.payment_method === 'transfer' && isTransferPaid && (isCancelled || isReturned) && order.payment_status !== 'refunded' && (
+                            {order.payment_method === 'transfer' && !isMarketplaceOrder && isTransferPaid && (isCancelled || isReturned) && order.payment_status !== 'refunded' && (
                               <button
                                 type="button"
                                 onClick={(e) => {
