@@ -5,6 +5,7 @@ import { formatPrice } from '../utils/formatPrice';
 import { useAuth } from '../hooks/useAuth';
 import { getCarrierFromFundAccount, getFundAccountLabel } from '../utils/shippingCarriers';
 import FundOverviewModal from '../components/FundOverviewModal';
+import ShopeeReconciliationModal from '../components/ShopeeReconciliationModal';
 
 const FUND_ACCOUNT_VISUALS = {
   pos: { icon: 'point_of_sale', color: '#7c3aed', background: '#ede9fe' },
@@ -236,6 +237,7 @@ export default function FundManagement() {
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdrawCapital, setShowWithdrawCapital] = useState(false);
   const [showFundDetails, setShowFundDetails] = useState(false);
+  const [showShopeeReconciliation, setShowShopeeReconciliation] = useState(false);
   const [withdrawPlatform, setWithdrawPlatform] = useState(null);
   const accountScrollerRef = useRef(null);
   const [accountScrollState, setAccountScrollState] = useState({ canBack: false, canForward: false });
@@ -314,6 +316,20 @@ export default function FundManagement() {
     fetchData();
   }, [filterType, dateFilter, customStartDate, customEndDate]);
 
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') fetchData();
+    };
+    const interval = window.setInterval(refreshWhenVisible, 30000);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [filterType, dateFilter, customStartDate, customEndDate]);
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
@@ -365,6 +381,7 @@ export default function FundManagement() {
       {showWithdrawCapital && <WithdrawCapitalModal user={user} maxAmount={summary.totalFundBalance} onClose={() => setShowWithdrawCapital(false)} onSuccess={() => handleSuccess('Rút vốn thành công')} />}
       {withdrawPlatform && <WithdrawModal user={user} platform={withdrawPlatform.platform} maxAmount={withdrawPlatform.availableBalance} onClose={() => setWithdrawPlatform(null)} onSuccess={() => handleSuccess('Rút tiền thành công')} />}
       {showFundDetails && <FundOverviewModal summary={summary} onClose={() => setShowFundDetails(false)} />}
+      {showShopeeReconciliation && <ShopeeReconciliationModal onClose={() => setShowShopeeReconciliation(false)} onSuccess={fetchData} />}
 
       <div className="flex flex-col pb-8">
         <div className="flex justify-between items-center mb-6">
@@ -422,6 +439,10 @@ export default function FundManagement() {
                 <p className="hidden md:block text-[11px] text-on-surface-variant mt-0.5">Sắp xếp theo số dư khả dụng</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                <button type="button" onClick={() => setShowShopeeReconciliation(true)} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#ee4d2d]/30 bg-[#ee4d2d]/5 px-2 sm:px-3 text-[11px] font-extrabold text-[#ee4d2d] transition-colors hover:bg-[#ee4d2d]/10" aria-label="Đối soát Shopee">
+                  <span className="material-symbols-outlined text-[17px]">sync</span>
+                  <span className="hidden md:inline">Đối soát Shopee</span>
+                </button>
                 <button type="button" onClick={() => scrollAccounts(-1)} disabled={!accountScrollState.canBack} className="w-9 h-9 rounded-xl border border-outline-variant/50 bg-white text-on-surface flex items-center justify-center shadow-xs transition-all hover:border-primary hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Xem các tài khoản phía trước">
                   <span className="material-symbols-outlined text-[21px]">chevron_left</span>
                 </button>
@@ -440,6 +461,9 @@ export default function FundManagement() {
                   .map(p => {
                     const visual = getFundAccountVisual(p.platform);
                     const canWithdraw = Number(p.availableBalance || 0) > 0;
+                    const awaitingRecognition = Number(p.expectedAmount || 0);
+                    const displayedUnpaid = Number(p.unpaidAmount || 0)
+                      + (summary.unpaidIncludesExpected === true ? 0 : awaitingRecognition);
                     return (
                       <article key={p.platform} className="min-w-[218px] md:min-w-[230px] snap-start relative overflow-hidden rounded-2xl border border-outline-variant/30 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-md">
                         <div className="absolute -right-7 -top-8 h-24 w-24 rounded-full opacity-[0.08]" style={{ background: visual.color }} />
@@ -459,6 +483,14 @@ export default function FundManagement() {
                           </div>
                         </div>
                         <p className="relative mt-5 text-[23px] font-black leading-none tracking-tight text-on-surface">{formatPrice(p.availableBalance)}</p>
+                        {p.platform === 'shopee' && (
+                          <div className="relative mt-4 text-[10px]">
+                            <div className="rounded-lg bg-amber-50 px-2 py-2 text-amber-800">
+                              <p className="font-bold uppercase">Chưa thanh toán</p>
+                              <p className="mt-0.5 text-[11px] font-black">{formatPrice(displayedUnpaid)}</p>
+                            </div>
+                          </div>
+                        )}
                         <button onClick={() => setWithdrawPlatform(p)} disabled={!canWithdraw} className="relative mt-5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-[12px] font-extrabold text-on-surface transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-45">
                           <span className="material-symbols-outlined text-[16px]">payments</span>
                           Rút tiền

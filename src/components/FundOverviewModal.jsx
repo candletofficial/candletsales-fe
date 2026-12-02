@@ -9,7 +9,10 @@ const accountLabel = (accountId) => (
 export default function FundOverviewModal({ summary, onClose }) {
   const details = useMemo(() => {
     const currentFund = Number(summary?.totalFundBalance || 0);
-    const unpaidTotal = Number(summary?.totalUnpaidAmount || 0);
+    const awaitingRecognitionTotal = Number(summary?.totalExpectedAmount || 0);
+    const unpaidIncludesExpected = summary?.unpaidIncludesExpected === true;
+    const unpaidTotal = Number(summary?.totalUnpaidAmount || 0)
+      + (unpaidIncludesExpected ? 0 : awaitingRecognitionTotal);
     const importDebt = Number(summary?.totalImportDebt || 0);
     const platformAvailable = (summary?.platformBalances || [])
       .reduce((sum, account) => sum + Number(account.availableBalance || 0), 0);
@@ -18,19 +21,24 @@ export default function FundOverviewModal({ summary, onClose }) {
       {
         id: 'common',
         available: currentFund,
-        unpaid: Number(summary?.commonUnpaidAmount || 0),
+        unpaid: Number(summary?.commonUnpaidAmount || 0)
+          + (unpaidIncludesExpected ? 0 : Number(summary?.commonExpectedAmount || 0)),
+        awaitingRecognition: Number(summary?.commonExpectedAmount || 0),
       },
       ...(summary?.platformBalances || []).map((account) => ({
         id: account.platform,
         available: Number(account.availableBalance || 0),
-        unpaid: Number(account.unpaidAmount || 0),
+        unpaid: Number(account.unpaidAmount || 0)
+          + (unpaidIncludesExpected ? 0 : Number(account.expectedAmount || 0)),
+        awaitingRecognition: Number(account.expectedAmount || 0),
       })),
-    ].filter((account) => account.available > 0 || account.unpaid > 0);
+    ].filter((account) => account.available > 0 || account.unpaid > 0 || account.awaitingRecognition > 0);
 
     return {
       currentFund,
       platformAvailable,
       unpaidTotal,
+      awaitingRecognitionTotal,
       importDebt,
       expected: currentFund + platformAvailable + unpaidTotal - importDebt,
       accounts,
@@ -81,6 +89,12 @@ export default function FundOverviewModal({ summary, onClose }) {
               <strong>{formatPrice(details.currentFund + details.platformAvailable)}</strong>
               <span className="text-white/70">Tiền chưa thanh toán</span>
               <strong className="text-amber-200">+ {formatPrice(details.unpaidTotal)}</strong>
+              {details.awaitingRecognitionTotal > 0 && (
+                <>
+                  <span className="text-white/55">Trong đó chờ Shopee ghi nhận</span>
+                  <strong className="text-orange-200">{formatPrice(details.awaitingRecognitionTotal)}</strong>
+                </>
+              )}
               <span className="text-white/70">Nợ kho</span>
               <strong className="text-rose-200">− {formatPrice(details.importDebt)}</strong>
             </div>
@@ -117,6 +131,9 @@ export default function FundOverviewModal({ summary, onClose }) {
                   <div className="rounded-xl bg-amber-50 px-3 py-2.5">
                     <p className="text-[9px] font-bold uppercase tracking-wide text-amber-700/70">Chưa thanh toán</p>
                     <p className="mt-0.5 text-[12px] font-extrabold text-amber-700">{formatPrice(account.unpaid)}</p>
+                    {account.awaitingRecognition > 0 && (
+                      <p className="mt-1 text-[9px] font-semibold text-orange-700">Gồm {formatPrice(account.awaitingRecognition)} chờ Shopee ghi nhận</p>
+                    )}
                   </div>
                 </div>
               </article>

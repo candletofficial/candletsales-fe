@@ -183,6 +183,16 @@ export default function Settings() {
     hasGeminiFallback: true,
   });
 
+  // Pancake Open API reconciliation
+  const [pancakeApiKey, setPancakeApiKey] = useState('');
+  const [showPancakeKey, setShowPancakeKey] = useState(false);
+  const [pancakeConfig, setPancakeConfig] = useState({
+    configured: false, hasApiKey: false, shopId: '', shopName: '', intervalMinutes: 10, source: 'none',
+  });
+  const [savingPancakeConfig, setSavingPancakeConfig] = useState(false);
+  const [testingPancakeConfig, setTestingPancakeConfig] = useState(false);
+  const [pancakeTestStatus, setPancakeTestStatus] = useState(null);
+
   // Packaging Configs
   const [configs, setConfigs] = useState({
     standard: [],
@@ -199,7 +209,7 @@ export default function Settings() {
     try {
       const [resMaterials, resConfigs, resAutoConfirm, resReturnCost, resFund, resAd,
              resExpressFee, resStandardThreshold, resStandardFeeBelow,
-             resShopAddress, resShopCoords, resMaxDist, resBaseFee, resPerKmFee, resGoongKey, resBankTransferInfo, resCarrierCodAccounts, resAiConfig] = await Promise.all([
+             resShopAddress, resShopCoords, resMaxDist, resBaseFee, resPerKmFee, resGoongKey, resBankTransferInfo, resCarrierCodAccounts, resAiConfig, resPancakeConfig] = await Promise.all([
         materialService.getMaterials(),
         shippingConfigService.getAllConfigs(),
         systemConfigService.getConfig('auto_confirm_out_of_stock_imports'),
@@ -218,6 +228,7 @@ export default function Settings() {
         systemConfigService.getConfig('bank_transfer_info'),
         systemConfigService.getConfig('carrier_cod_accounts'),
         aiService.getConfig().catch(() => null),
+        fundService.getPancakeConfig().catch(() => null),
       ]);
 
       if (resMaterials.data.success) {
@@ -327,6 +338,10 @@ export default function Settings() {
           hasGeminiFallback: Boolean(aiData.hasGeminiFallback),
         });
       }
+      if (resPancakeConfig?.data?.success && resPancakeConfig.data.data) {
+        const value = resPancakeConfig.data.data;
+        setPancakeConfig(value);
+      }
     } catch (err) {
       console.error(err);
       showToast('Lỗi khi tải dữ liệu cài đặt', 'error');
@@ -373,6 +388,79 @@ export default function Settings() {
       showToast(err.response?.data?.message || 'Lỗi khi lưu cấu hình AI', 'error');
     } finally {
       setSavingAiConfig(false);
+    }
+  };
+
+  const applyPancakeConfigResponse = (data) => {
+    if (!data) return;
+    setPancakeConfig(data);
+    setPancakeApiKey('');
+  };
+
+  const handleTestPancakeConfig = async () => {
+    if (!pancakeConfig.shopId.trim()) {
+      showToast('Vui lòng nhập Shop ID Pancake', 'error');
+      return;
+    }
+    if (!pancakeApiKey.trim() && !pancakeConfig.hasApiKey) {
+      showToast('Vui lòng nhập API key Pancake', 'error');
+      return;
+    }
+    setTestingPancakeConfig(true);
+    setPancakeTestStatus(null);
+    try {
+      const res = await fundService.testPancakeConfig({
+        apiKey: pancakeApiKey.trim() || undefined,
+        shopId: pancakeConfig.shopId.trim(),
+      });
+      const message = res.data?.message || 'Kết nối Pancake thành công';
+      setPancakeTestStatus({ success: true, message });
+      showToast(message);
+    } catch (error) {
+      const message = error.response?.data?.message || 'Không thể kết nối Pancake';
+      setPancakeTestStatus({ success: false, message });
+      showToast(message, 'error');
+    } finally {
+      setTestingPancakeConfig(false);
+    }
+  };
+
+  const handleSavePancakeConfig = async () => {
+    if (!pancakeConfig.shopId.trim() || (!pancakeApiKey.trim() && !pancakeConfig.hasApiKey)) {
+      showToast('Vui lòng nhập đầy đủ API key và Shop ID Pancake', 'error');
+      return;
+    }
+    setSavingPancakeConfig(true);
+    setPancakeTestStatus(null);
+    try {
+      const res = await fundService.updatePancakeConfig({
+        apiKey: pancakeApiKey.trim() || undefined,
+        shopId: pancakeConfig.shopId.trim(),
+        intervalMinutes: Number(pancakeConfig.intervalMinutes) || 10,
+      });
+      applyPancakeConfigResponse(res.data?.data);
+      setPancakeTestStatus({ success: true, message: res.data?.message || 'Đã lưu cấu hình Pancake' });
+      showToast(res.data?.message || 'Đã lưu cấu hình Pancake');
+    } catch (error) {
+      const message = error.response?.data?.message || 'Không thể lưu cấu hình Pancake';
+      setPancakeTestStatus({ success: false, message });
+      showToast(message, 'error');
+    } finally {
+      setSavingPancakeConfig(false);
+    }
+  };
+
+  const handleDeletePancakeConfig = async () => {
+    setSavingPancakeConfig(true);
+    try {
+      const res = await fundService.deletePancakeConfig();
+      applyPancakeConfigResponse(res.data?.data);
+      setPancakeTestStatus(null);
+      showToast(res.data?.message || 'Đã xóa cấu hình Pancake');
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Không thể xóa cấu hình Pancake', 'error');
+    } finally {
+      setSavingPancakeConfig(false);
     }
   };
 
@@ -1825,6 +1913,105 @@ export default function Settings() {
           {/* ========================================================================= */}
           {activeTab === 'automation' && (
             <div className="space-y-6 animate-[fadeIn_0.2s_ease-out]">
+              {/* Pancake Open API reconciliation */}
+              <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-6 sm:p-7">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-stone-100">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#ee4d2d] border border-orange-200/70 flex items-center justify-center shrink-0 shadow-xs">
+                      <span className="material-symbols-outlined text-2xl">sync_alt</span>
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-bold text-stone-900">Đối soát Shopee qua Pancake</h3>
+                        <span className={`text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border ${pancakeConfig.configured ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                          {pancakeConfig.configured ? 'ĐÃ KẾT NỐI' : 'CHƯA CẤU HÌNH'}
+                        </span>
+                        {pancakeConfig.source !== 'none' && (
+                          <span className="text-[10px] font-semibold text-stone-500">
+                            {pancakeConfig.source === 'database' ? 'Lưu trong hệ thống' : 'Đang dùng từ .env'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-3xl leading-relaxed">
+                        Hệ thống dùng Open API để kiểm tra kết nối và đối chiếu mã đơn Pancake ở chế độ chỉ đọc. Trạng thái thanh toán vẫn lấy từ dữ liệu đã xác minh trên Shopee. API key được mã hóa ở backend và không trả lại trình duyệt sau khi lưu.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-6">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">Pancake API Key</label>
+                    <div className="relative">
+                      <input
+                        type={showPancakeKey ? 'text' : 'password'}
+                        value={pancakeApiKey}
+                        onChange={(event) => setPancakeApiKey(event.target.value)}
+                        placeholder={pancakeConfig.hasApiKey ? 'Đã lưu — nhập key mới để thay thế' : 'Nhập API key Pancake'}
+                        autoComplete="new-password"
+                        className="w-full border border-stone-200 rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-mono text-stone-800 bg-stone-50/60 focus:bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                      />
+                      <button type="button" onClick={() => setShowPancakeKey(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700" title={showPancakeKey ? 'Ẩn API key' : 'Hiện API key'}>
+                        <span className="material-symbols-outlined text-[19px]">{showPancakeKey ? 'visibility_off' : 'visibility'}</span>
+                      </button>
+                    </div>
+                    <p className="text-[11.5px] text-stone-400 mt-1.5">Để trống nếu muốn giữ key đã lưu.</p>
+                  </div>
+
+                  <div className="lg:col-span-4">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">Shop ID</label>
+                    <input
+                      value={pancakeConfig.shopId}
+                      onChange={(event) => setPancakeConfig(current => ({ ...current, shopId: event.target.value.trim() }))}
+                      placeholder="Mã cửa hàng Pancake"
+                      className="w-full border border-stone-200 rounded-xl px-3.5 py-2.5 text-sm font-mono text-stone-800 bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                    />
+                    {pancakeConfig.shopName && <p className="text-[11.5px] text-emerald-700 font-semibold mt-1.5">{pancakeConfig.shopName}</p>}
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">Chu kỳ</label>
+                    <select
+                      value={pancakeConfig.intervalMinutes}
+                      onChange={(event) => setPancakeConfig(current => ({ ...current, intervalMinutes: Number(event.target.value) }))}
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-800 bg-white focus:outline-none focus:border-primary"
+                    >
+                      <option value={5}>5 phút</option>
+                      <option value={10}>10 phút</option>
+                      <option value={15}>15 phút</option>
+                      <option value={30}>30 phút</option>
+                      <option value={60}>60 phút</option>
+                    </select>
+                  </div>
+                </div>
+
+                {pancakeTestStatus && (
+                  <div className={`mt-4 rounded-xl border px-4 py-3 text-xs font-semibold flex items-center gap-2 ${pancakeTestStatus.success ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'}`}>
+                    <span className="material-symbols-outlined text-[18px]">{pancakeTestStatus.success ? 'check_circle' : 'error'}</span>
+                    {pancakeTestStatus.message}
+                  </div>
+                )}
+
+                <div className="mt-6 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={handleTestPancakeConfig} disabled={testingPancakeConfig || (!pancakeApiKey.trim() && !pancakeConfig.hasApiKey)} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition-colors disabled:opacity-50">
+                      {testingPancakeConfig ? <span className="w-3.5 h-3.5 border-2 border-stone-500 border-t-transparent rounded-full animate-spin" /> : <span className="material-symbols-outlined text-[17px]">bolt</span>}
+                      Kiểm tra kết nối
+                    </button>
+                    {pancakeConfig.source === 'database' && (
+                      <button type="button" onClick={handleDeletePancakeConfig} disabled={savingPancakeConfig} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition-colors disabled:opacity-50">
+                        <span className="material-symbols-outlined text-[17px]">delete</span>
+                        Xóa cấu hình đã lưu
+                      </button>
+                    )}
+                  </div>
+                  <button type="button" onClick={handleSavePancakeConfig} disabled={savingPancakeConfig} className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#ee4d2d] hover:bg-[#d83f22] text-white text-xs font-bold rounded-xl shadow-xs disabled:opacity-60 transition-all">
+                    {savingPancakeConfig ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <span className="material-symbols-outlined text-[18px]">save</span>}
+                    Lưu & kiểm tra Pancake
+                  </button>
+                </div>
+              </div>
+
               {/* Card 1: Cấu hình AI Business Analyst (OpenAI GPT / Gemini Fallback) */}
               <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-6 sm:p-7">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-stone-100">

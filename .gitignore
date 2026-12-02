@@ -26,3 +26,19 @@ dist-ssr
 .vercel
 .env*
 !.env.example
+.agents/
+.codex/
+
+# Impeccable runtime output (project configuration and skill files remain tracked)
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/*.png
+.impeccable/shots/
+.impeccable/review/
+.impeccable/questions/
+.impeccable/live/server.json
+.impeccable/live/sessions/
+.impeccable/live/previews/
+.impeccable/live/annotations/
+.impeccable/live/cache/

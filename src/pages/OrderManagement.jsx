@@ -20,6 +20,13 @@ const formatPrice = (n) =>
 const formatDate = (d) =>
   d ? new Date(d).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
+const marketplaceSettlement = (order) => {
+  const reconciliation = order?.marketplace_reconciliation;
+  const amount = Number(reconciliation?.amount || 0);
+  if (order?.source !== 'shopee' || amount <= 0) return null;
+  return { amount, state: reconciliation.settlement_state };
+};
+
 const currentItemUnitCost = (item, productMap) => {
   if (Array.isArray(item?.material_overrides)) return Number(item.unit_cost) || 0;
   const product = productMap.get(String(item?.product_id || ''))
@@ -3008,7 +3015,7 @@ export default function OrderManagement() {
             <div className="flex items-center gap-1.5 flex-wrap">
               {[
                 { val: 'all', label: 'Tất cả' },
-                { val: 'pending', label: 'Chờ duyệt / Chờ thu' },
+                { val: 'pending', label: 'Chờ duyệt / Chờ thanh toán' },
                 { val: 'completed', label: 'Hoàn thành' },
                 { val: 'returned', label: 'Bị hoàn' },
                 { val: 'cancelled', label: 'Đã huỷ' },
@@ -3140,6 +3147,8 @@ export default function OrderManagement() {
                       || (isReturned && order.payment_status === 'paid');
                     const isTransferPaid = ['paid', 'refund_pending'].includes(order.payment_status)
                       || (isManualTransfer && !['failed', 'refunded'].includes(order.payment_status));
+                    const settlement = marketplaceSettlement(order);
+                    const displayedOrderAmount = settlement?.amount || Number(order.total_price || 0);
 
                     return (
                       <tr
@@ -3265,13 +3274,19 @@ export default function OrderManagement() {
                         {/* 4. Tổng thanh toán */}
                         <td className="px-5 py-3.5 text-right align-middle">
                           <p className="font-mono font-black text-[14px] text-stone-900">
-                            {formatPrice(order.total_price)}
+                            {formatPrice(displayedOrderAmount)}
                           </p>
                           <span className="text-[10px] font-bold text-stone-400 uppercase">
                             {['shopee', 'tiktok'].includes(order.source)
                               ? 'Thanh toán qua sàn'
                               : order.payment_method === 'cash' ? 'COD (Thu tiền)' : order.payment_method === 'transfer' ? 'Chuyển khoản' : 'Đã thanh toán'}
                           </span>
+                          {settlement?.state === 'expected' && (
+                            <span className="block mt-1 text-[9.5px] font-bold text-orange-600">Chờ Shopee ghi nhận</span>
+                          )}
+                          {settlement?.state === 'closed' && (
+                            <span className="block mt-1 text-[9.5px] font-bold text-stone-500">Không tính vào chưa thanh toán</span>
+                          )}
                           {order.payment_method === 'transfer' && !['shopee', 'tiktok'].includes(order.source) && (
                             <span className={`block mt-1 text-[10px] font-bold uppercase ${
                               order.payment_status === 'refunded'
@@ -3303,7 +3318,27 @@ export default function OrderManagement() {
                         {/* 5. Trạng thái */}
                         <td className="px-5 py-3.5 text-center align-middle">
                           <div className="flex flex-col gap-1 items-center justify-center">
-                            {(order.source === 'website' || order.tracking_enabled) && !isReturned && order.status !== 'cancelled' ? (
+                            {settlement?.state === 'settled' ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="material-symbols-outlined text-[13px]">check_circle</span>
+                                Shopee đã thanh toán
+                              </span>
+                            ) : isReturning ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-300">
+                                <span className="material-symbols-outlined text-[13px]">assignment_return</span>
+                                Đang hoàn về
+                              </span>
+                            ) : settlement?.state === 'expected' ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-300">
+                                <span className="material-symbols-outlined text-[13px]">hourglass_top</span>
+                                Đang thu tiền
+                              </span>
+                            ) : settlement?.state === 'pending' ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                                <span className="material-symbols-outlined text-[13px]">payments</span>
+                                Chờ thanh toán
+                              </span>
+                            ) : ((order.source === 'website' || order.tracking_enabled) && !isReturned && order.status !== 'cancelled' ? (
                               <>
                                 {(!order.delivery_status || order.delivery_status === 'pending') && (
                                   <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
@@ -3386,7 +3421,7 @@ export default function OrderManagement() {
                                   </span>
                                 )}
                               </>
-                            )}
+                            ))}
                             {isReturned && (
                               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase ${
                                 order.payment_status === 'refunded'
