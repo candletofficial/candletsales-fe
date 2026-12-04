@@ -12,6 +12,7 @@ export const orderService = {
   deleteOrder: (id, restoreStock = false) => api.delete(`/orders/${id}?restoreStock=${restoreStock}`),
   markAsReturned: (id, returnCost) => api.patch(`/orders/${id}/return`, { returnCost }),
   markAsRefunded: (id, refundTransactionId) => api.patch(`/orders/${id}/refund`, { refund_transaction_id: refundTransactionId }),
+  markMarketplaceSettled: (id, amount) => api.patch(`/orders/${id}/marketplace-settlement`, { amount }),
   updateDeliveryStatus: (id, data) => api.patch(`/orders/${id}/delivery-status`, data),
   
   // Customer Shop APIs

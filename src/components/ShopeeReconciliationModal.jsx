@@ -3,8 +3,7 @@ import { fundService } from '../services/fundService';
 import { formatPrice } from '../utils/formatPrice';
 
 const stateLabels = {
-  expected: 'Chờ Shopee ghi nhận',
-  pending: 'Shopee chưa thanh toán',
+  pending: 'Chờ thanh toán',
   settled: 'Shopee đã thanh toán',
   closed: 'Đã đóng / hoàn / huỷ',
   unknown: 'Chưa xác định',
@@ -40,12 +39,21 @@ export default function ShopeeReconciliationModal({ onClose, onSuccess }) {
     }
   };
 
-  const states = report
+  const rawStates = report
     ? Object.fromEntries(Object.keys(stateLabels).map(key => [key, {
         count: report.counts?.[key] || 0,
         amount: report.totals?.[key] || 0,
       }]))
     : status?.states || {};
+  const states = {
+    ...rawStates,
+    pending: {
+      count: Number(rawStates.pending?.count || 0)
+        + Number((report ? report.counts?.expected : status?.states?.expected?.count) || 0),
+      amount: Number(rawStates.pending?.amount || 0)
+        + Number((report ? report.totals?.expected : status?.states?.expected?.amount) || 0),
+    },
+  };
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => event.target === event.currentTarget && onClose()}>

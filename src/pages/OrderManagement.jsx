@@ -24,7 +24,23 @@ const marketplaceSettlement = (order) => {
   const reconciliation = order?.marketplace_reconciliation;
   const amount = Number(reconciliation?.amount || 0);
   if (order?.source !== 'shopee' || amount <= 0) return null;
-  return { amount, state: reconciliation.settlement_state };
+  return {
+    amount,
+    // Các đơn cũ dùng `expected`; trên giao diện chúng đều là đơn chờ thanh toán.
+    state: reconciliation.settlement_state === 'expected'
+      ? 'pending'
+      : reconciliation.settlement_state,
+  };
+};
+
+const isAwaitingApprovalOrPayment = (order) => {
+  const isClosed = ['returned', 'cancelled'].includes(order?.status)
+    || ['returning', 'returned', 'failed', 'cancelled'].includes(order?.delivery_status);
+  if (isClosed) return false;
+
+  const settlement = marketplaceSettlement(order);
+  if (settlement) return settlement.state === 'pending';
+  return order?.status === 'pending';
 };
 
 const currentItemUnitCost = (item, productMap) => {
@@ -2592,6 +2608,7 @@ export default function OrderManagement() {
   const [currentPage, setCurrentPage] = useState(1);
   const [modal, setModal] = useState(null); // null | { type: 'add'|'edit'|'delete'|'return', data? }
   const [actionLoading, setActionLoading] = useState(false);
+  const [settlingOrderId, setSettlingOrderId] = useState(null);
   const [toast, setToast] = useState(null);
   const [returnCostConfig, setReturnCostConfig] = useState({});
   // Date filter
@@ -2688,6 +2705,24 @@ export default function OrderManagement() {
     }
   };
 
+  const handleMarketplaceSettlement = async (order, amount) => {
+    const confirmed = window.confirm(
+      `Xác nhận Shopee đã thanh toán ${formatPrice(amount)} cho đơn #${order.orderId}?\n\nDoanh thu sẽ được ghi nhận vào tài khoản Shopee.`
+    );
+    if (!confirmed) return;
+
+    setSettlingOrderId(order._id);
+    try {
+      const response = await orderService.markMarketplaceSettled(order._id, amount);
+      showToast(response.data?.message || 'Đã ghi nhận Shopee thanh toán.');
+      await fetchData();
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Không thể ghi nhận thanh toán Shopee.', 'error');
+    } finally {
+      setSettlingOrderId(null);
+    }
+  };
+
   // Filtered orders theo bộ lọc tìm kiếm, thời gian & nguồn (KHÔNG lọc theo trạng thái)
   const baseFilteredOrders = orders.filter(o => {
     // Lọc theo mã đơn hàng
@@ -2744,6 +2779,12 @@ export default function OrderManagement() {
       }
       if (statusFilter === 'returned') {
         return s === 'returned' || ['returning', 'returned', 'failed'].includes(d);
+      }
+      if (statusFilter === 'pending') {
+        return isAwaitingApprovalOrPayment(o);
+      }
+      if (statusFilter === 'completed') {
+        return s === 'completed' && !isAwaitingApprovalOrPayment(o);
       }
       return s === statusFilter;
     }
@@ -3023,7 +3064,7 @@ export default function OrderManagement() {
                 const isSelected = statusFilter === st.val;
                 let count = 0;
                 if (st.val === 'returned') count = baseFilteredOrders.filter(o => o.status === 'returned' || ['returning', 'returned', 'failed'].includes(o.delivery_status)).length;
-                if (st.val === 'pending') count = baseFilteredOrders.filter(o => o.status === 'pending').length;
+                if (st.val === 'pending') count = baseFilteredOrders.filter(isAwaitingApprovalOrPayment).length;
                 if (st.val === 'cancelled') count = baseFilteredOrders.filter(o => o.status === 'cancelled' || o.delivery_status === 'cancelled').length;
 
                 return (
@@ -3281,9 +3322,6 @@ export default function OrderManagement() {
                               ? 'Thanh toán qua sàn'
                               : order.payment_method === 'cash' ? 'COD (Thu tiền)' : order.payment_method === 'transfer' ? 'Chuyển khoản' : 'Đã thanh toán'}
                           </span>
-                          {settlement?.state === 'expected' && (
-                            <span className="block mt-1 text-[9.5px] font-bold text-orange-600">Chờ Shopee ghi nhận</span>
-                          )}
                           {settlement?.state === 'closed' && (
                             <span className="block mt-1 text-[9.5px] font-bold text-stone-500">Không tính vào chưa thanh toán</span>
                           )}
@@ -3328,16 +3366,24 @@ export default function OrderManagement() {
                                 <span className="material-symbols-outlined text-[13px]">assignment_return</span>
                                 Đang hoàn về
                               </span>
-                            ) : settlement?.state === 'expected' ? (
-                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-300">
-                                <span className="material-symbols-outlined text-[13px]">hourglass_top</span>
-                                Đang thu tiền
-                              </span>
                             ) : settlement?.state === 'pending' ? (
-                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
-                                <span className="material-symbols-outlined text-[13px]">payments</span>
-                                Chờ thanh toán
-                              </span>
+                              <>
+                                <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                                  <span className="material-symbols-outlined text-[13px]">payments</span>
+                                  Chờ thanh toán
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={settlingOrderId === order._id}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleMarketplaceSettlement(order, settlement.amount);
+                                  }}
+                                  className="text-[9.5px] font-bold text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900 disabled:cursor-wait disabled:opacity-50"
+                                >
+                                  {settlingOrderId === order._id ? 'Đang ghi nhận...' : 'Shopee đã thanh toán'}
+                                </button>
+                              </>
                             ) : ((order.source === 'website' || order.tracking_enabled) && !isReturned && order.status !== 'cancelled' ? (
                               <>
                                 {(!order.delivery_status || order.delivery_status === 'pending') && (
@@ -3404,10 +3450,25 @@ export default function OrderManagement() {
                                   </span>
                                 )}
                                 {order.status === 'pending' && (
-                                  <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
-                                    <span className="material-symbols-outlined text-[12px]">hourglass_empty</span>
-                                    Chờ thu tiền
-                                  </span>
+                                  <>
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                                      <span className="material-symbols-outlined text-[12px]">payments</span>
+                                      Chờ thanh toán
+                                    </span>
+                                    {order.source === 'shopee' && (
+                                      <button
+                                        type="button"
+                                        disabled={settlingOrderId === order._id}
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          handleMarketplaceSettlement(order, displayedOrderAmount);
+                                        }}
+                                        className="text-[9.5px] font-bold text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900 disabled:cursor-wait disabled:opacity-50"
+                                      >
+                                        {settlingOrderId === order._id ? 'Đang ghi nhận...' : 'Shopee đã thanh toán'}
+                                      </button>
+                                    )}
+                                  </>
                                 )}
                                 {order.status === 'completed' && (
                                   <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">

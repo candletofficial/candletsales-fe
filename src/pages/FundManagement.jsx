@@ -461,9 +461,7 @@ export default function FundManagement() {
                   .map(p => {
                     const visual = getFundAccountVisual(p.platform);
                     const canWithdraw = Number(p.availableBalance || 0) > 0;
-                    const awaitingRecognition = Number(p.expectedAmount || 0);
-                    const displayedUnpaid = Number(p.unpaidAmount || 0)
-                      + (summary.unpaidIncludesExpected === true ? 0 : awaitingRecognition);
+                    const displayedUnpaid = Number(p.unpaidAmount || 0);
                     return (
                       <article key={p.platform} className="min-w-[218px] md:min-w-[230px] snap-start relative overflow-hidden rounded-2xl border border-outline-variant/30 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-md">
                         <div className="absolute -right-7 -top-8 h-24 w-24 rounded-full opacity-[0.08]" style={{ background: visual.color }} />
