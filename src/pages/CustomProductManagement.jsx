@@ -252,7 +252,37 @@ function CustomOrderConfigModal({ group, products, onClose, onSaved }) {
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(290px,.65fr)]">
-          <section className="overflow-hidden rounded-xl border border-outline-variant"><header className="flex items-center justify-between gap-3 bg-surface-container-low px-3.5 py-2.5"><div><h3 className="text-[11px] font-black text-on-surface">Nguyên vật liệu</h3><p className={`text-[8px] font-semibold ${shortageCount ? 'text-red-600' : 'text-emerald-700'}`}>{shortageCount ? `${shortageCount} nguyên liệu đang thiếu` : 'Tồn kho đáp ứng đủ đơn'}</p></div><b className="shrink-0 text-[11px] text-on-surface">{materialTotals.length} loại · {formatMoney(baseCost)}đ</b></header><div className="max-h-[360px] divide-y divide-outline-variant/60 overflow-y-auto">{materialTotals.length > 0 ? materialTotals.map(material => { const shortage = material.tracked === false ? 0 : Math.max(0, material.quantity - material.stock); return <div key={material.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2.5 px-3.5 py-2"><div className="min-w-0"><p className="truncate text-[11px] font-semibold text-on-surface">{material.name}</p><p className="truncate text-[8px] text-on-surface-variant">{material.tracked === false ? 'Ngoài kho · Chỉ tính giá vốn' : `${material.sku || 'Không có mã'} · Kho ${formatQuantity(material.stock)} ${material.unit}`}</p></div><span className="rounded-md bg-primary-container px-2 py-1 text-[9px] font-black text-primary">Cần {formatQuantity(material.quantity)} {material.unit}</span><span className={`rounded-md px-2 py-1 text-[9px] font-black ${material.tracked === false ? 'bg-amber-50 text-amber-700' : shortage > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>{material.tracked === false ? 'Không theo dõi' : shortage > 0 ? `Thiếu ${formatQuantity(shortage)} ${material.unit}` : 'Đủ'}</span><b className="min-w-14 text-right text-[10px] text-on-surface">{formatMoney(material.cost)}đ</b></div>; }) : <p className="px-4 py-8 text-center text-xs text-on-surface-variant">Chưa có nguyên vật liệu.</p>}</div></section>
+          <section className="overflow-hidden rounded-xl border border-outline-variant">
+            <header className="flex items-center justify-between gap-3 bg-surface-container-low px-3.5 py-2.5">
+              <div>
+                <h3 className="text-[11px] font-black text-on-surface">Nguyên vật liệu</h3>
+                {locked
+                  ? <p className="text-[8px] font-semibold text-on-surface-variant">Định lượng đã chốt theo đơn hàng</p>
+                  : <p className={`text-[8px] font-semibold ${shortageCount ? 'text-red-600' : 'text-emerald-700'}`}>{shortageCount ? `${shortageCount} nguyên liệu đang thiếu` : 'Tồn kho đáp ứng đủ đơn'}</p>}
+              </div>
+              <b className="shrink-0 text-[11px] text-on-surface">{materialTotals.length} loại{locked ? '' : ` · ${formatMoney(baseCost)}đ`}</b>
+            </header>
+            <div className="max-h-[360px] divide-y divide-outline-variant/60 overflow-y-auto">
+              {materialTotals.length > 0 ? materialTotals.map(material => {
+                const shortage = material.tracked === false ? 0 : Math.max(0, material.quantity - material.stock);
+                return (
+                  <div key={material.id} className={`grid items-center gap-2.5 px-3.5 py-2 ${locked ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto_auto_auto]'}`}>
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold text-on-surface">{material.name}</p>
+                      <p className="truncate text-[8px] text-on-surface-variant">
+                        {locked
+                          ? (material.sku || (material.tracked === false ? 'Nguyên liệu ngoài kho' : 'Không có mã'))
+                          : (material.tracked === false ? 'Ngoài kho · Chỉ tính giá vốn' : `${material.sku || 'Không có mã'} · Kho ${formatQuantity(material.stock)} ${material.unit}`)}
+                      </p>
+                    </div>
+                    <span className="rounded-md bg-primary-container px-2 py-1 text-[9px] font-black text-primary">{locked ? '' : 'Cần '}{formatQuantity(material.quantity)} {material.unit}</span>
+                    {!locked && <span className={`rounded-md px-2 py-1 text-[9px] font-black ${material.tracked === false ? 'bg-amber-50 text-amber-700' : shortage > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>{material.tracked === false ? 'Không theo dõi' : shortage > 0 ? `Thiếu ${formatQuantity(shortage)} ${material.unit}` : 'Đủ'}</span>}
+                    {!locked && <b className="min-w-14 text-right text-[10px] text-on-surface">{formatMoney(material.cost)}đ</b>}
+                  </div>
+                );
+              }) : <p className="px-4 py-8 text-center text-xs text-on-surface-variant">Chưa có nguyên vật liệu.</p>}
+            </div>
+          </section>
 
           <section className="rounded-xl border border-outline-variant p-4"><h3 className="text-xs font-black text-on-surface">{locked ? 'Cấu hình đã chốt' : 'Điều chỉnh đơn hàng'}</h3><div className="mt-3 space-y-3"><label className="block"><span className="mb-1 block text-[10px] font-bold">Hình thức giảm giá</span><select disabled={locked} value={form.discount_type} onChange={event => setForm(current => ({ ...current, discount_type: event.target.value, discount_value: 0 }))} className="h-9 w-full rounded-lg border border-outline-variant bg-white px-3 text-xs outline-none focus:border-primary disabled:bg-surface-container-low"><option value="none">Không giảm giá</option><option value="percent">Theo phần trăm (%)</option><option value="fixed">Số tiền cố định</option></select></label><label className="block"><span className="mb-1 block text-[10px] font-bold">Mức giảm</span><div className="relative"><input type="number" min="0" max={form.discount_type === 'percent' ? 100 : undefined} disabled={locked || form.discount_type === 'none'} value={form.discount_value} onChange={event => setForm(current => ({ ...current, discount_value: event.target.value }))} className="h-9 w-full rounded-lg border border-outline-variant px-3 pr-8 text-xs font-bold outline-none focus:border-primary disabled:bg-surface-container-low disabled:text-on-surface-variant" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-on-surface-variant">{form.discount_type === 'percent' ? '%' : 'đ'}</span></div></label><label className="block"><span className="mb-1 block text-[10px] font-bold">Chi phí khác</span><div className="relative"><input type="number" min="0" disabled={locked} value={form.other_cost} onChange={event => setForm(current => ({ ...current, other_cost: event.target.value }))} className="h-9 w-full rounded-lg border border-outline-variant px-3 pr-8 text-xs font-bold outline-none focus:border-primary disabled:bg-surface-container-low disabled:text-on-surface-variant" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-on-surface-variant">đ</span></div></label></div><div className="mt-3 space-y-1.5 rounded-lg bg-surface-container-low p-3 text-[10px]"><p className="flex justify-between gap-3"><span className="text-on-surface-variant">Giảm giá</span><b>{formatMoney(discountAmount)}đ</b></p><p className="flex justify-between gap-3"><span className="text-on-surface-variant">Doanh thu sau giảm</span><b className="text-primary">{formatMoney(netRevenue)}đ</b></p></div></section>
         </div>

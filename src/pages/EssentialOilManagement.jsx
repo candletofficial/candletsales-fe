@@ -632,7 +632,8 @@ export default function EssentialOilManagement() {
         productService.getProducts(),
       ]);
       setMaterials(materialResponse.data?.data || []);
-      setProducts(productResponse.data?.data || []);
+      setProducts((productResponse.data?.data || [])
+        .filter((product) => product.product_type !== 'custom'));
     } catch (error) {
       setLoadError(error.response?.data?.message || `Không thể tải dữ liệu ${config.singular}.`);
     } finally {
