@@ -32,6 +32,7 @@ export function onRequest({ request, params }) {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Theo dõi đơn hàng Candlet</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="description" content="Kiểm tra trạng thái và hành trình giao hàng của bạn." />
     <link rel="canonical" href="${shareUrl}" />
     <link rel="icon" href="/favicon.svg?v=1" />
@@ -70,6 +71,7 @@ export function onRequest({ request, params }) {
       "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "strict-origin-when-cross-origin",
+      "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
   });
 }

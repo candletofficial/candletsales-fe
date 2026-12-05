@@ -1,0 +1,41 @@
+/admin/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/cart
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/checkout
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/orders/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/order-lookup
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/profile
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/wishlist
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/login
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/register
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/payment/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/order-success/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/s/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/theo-doi-don/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/mockup/*
+  X-Robots-Tag: noindex, nofollow, noarchive

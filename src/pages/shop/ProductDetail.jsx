@@ -7,6 +7,7 @@ import ProductReviews from '../../components/shop/ProductReviews';
 import { resolveTagColor } from '../../utils/productTagUtils';
 import { getImageUrl } from '../../utils/imageUtils';
 import { descriptionToHtml } from '../../utils/richText';
+import { applySeo, seoText, SITE_ORIGIN } from '../../utils/seo';
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -162,9 +163,6 @@ export default function ProductDetail() {
 
       if (res.success) {
         setProduct(res.data);
-        if (res.data?.name) {
-          document.title = `${res.data.name} | Candlet`;
-        }
         const images = [res.data.image, ...(res.data.images || [])].filter(Boolean);
         if (images.length > 0) setActiveImage(images[0]);
         const firstAvailableSku = res.data.skus?.find(
@@ -198,6 +196,50 @@ export default function ProductDetail() {
   useEffect(() => {
     fetchProductDetail();
   }, [id]);
+
+  useEffect(() => {
+    if (!product) return;
+    const description = seoText(
+      descriptionToHtml(product.description) || `${product.name} là sản phẩm nến thơm thủ công của Candlet, được làm từ nguyên liệu tuyển chọn cho không gian sống thư thái.`
+    );
+    const images = [product.image, ...(product.images || [])]
+      .filter(Boolean)
+      .map(getImageUrl);
+    const hasStock = product.skus?.length
+      ? product.skus.some((sku) => sku.stock == null || Number(sku.stock) > 0)
+      : product.stock == null || Number(product.stock) > 0;
+    const price = Number(product.base_price) || 0;
+    const canonicalPath = `/product/${encodeURIComponent(id)}`;
+
+    applySeo({
+      title: `${product.name} | Nến Thơm Candlet Shop`,
+      description,
+      path: canonicalPath,
+      image: images[0],
+      type: 'product',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        '@id': `${SITE_ORIGIN}${canonicalPath}#product`,
+        name: product.name,
+        description,
+        image: images,
+        sku: product.productId || id,
+        brand: { '@type': 'Brand', name: 'Candlet' },
+        ...(product.category ? { category: product.category } : {}),
+        ...(price > 0 ? {
+          offers: {
+            '@type': 'Offer',
+            url: `${SITE_ORIGIN}${canonicalPath}`,
+            priceCurrency: 'VND',
+            price,
+            availability: hasStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            itemCondition: 'https://schema.org/NewCondition',
+          },
+        } : {}),
+      },
+    });
+  }, [id, product]);
 
   // Moved fetchProductDetail above
 

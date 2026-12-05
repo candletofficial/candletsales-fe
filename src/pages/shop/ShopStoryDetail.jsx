@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { postService } from '../../services/postService';
+import { applySeo, seoText, SITE_ORIGIN } from '../../utils/seo';
 
 export default function ShopStoryDetail() {
   const { slug } = useParams();
@@ -60,9 +61,6 @@ export default function ShopStoryDetail() {
         setRelatedPosts(res.data.data.relatedPosts || []);
         setLikesCount(postData.likesCount || 0);
         setViewCount(postData.viewCount || 0);
-        if (postData.title) {
-          document.title = `${postData.title} | Candlet Stories`;
-        }
       }
     } catch (error) {
       console.error('Lỗi khi tải chi tiết câu chuyện:', error);
@@ -70,6 +68,41 @@ export default function ShopStoryDetail() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!post) return;
+    const canonicalPath = `/stories/${encodeURIComponent(slug)}`;
+    const description = seoText(post.summary || post.content || `Câu chuyện mùi hương từ Candlet: ${post.title}`);
+    const image = post.thumbnail
+      ? new URL(post.thumbnail, SITE_ORIGIN).toString()
+      : `${SITE_ORIGIN}/og-brand-v1.png`;
+
+    applySeo({
+      title: `${post.title} | Candlet Stories`,
+      description,
+      path: canonicalPath,
+      image,
+      type: 'article',
+      structuredData: {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        '@id': `${SITE_ORIGIN}${canonicalPath}#article`,
+        headline: post.title,
+        description,
+        image: [image],
+        datePublished: post.createdAt,
+        dateModified: post.updatedAt || post.createdAt,
+        inLanguage: 'vi-VN',
+        author: { '@type': 'Person', name: post.author || 'Candlet' },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Candlet',
+          logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/favicon-96.png` },
+        },
+        mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
+      },
+    });
+  }, [post, slug]);
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);

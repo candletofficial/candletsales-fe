@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import ScrollToTop from './components/ScrollToTop';
+import SeoManager from './components/SeoManager';
 import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
@@ -59,6 +60,7 @@ export default function App() {
     <WebsiteThemeProvider>
       <BrowserRouter>
         <ScrollToTop />
+        <SeoManager />
         <AuthProvider>
         <CartProvider>
           <WishlistProvider>

@@ -29,6 +29,7 @@ export async function onRequestGet(context) {
   const appHtml = removeGenericMetadata(await assetResponse.text());
   const metadata = `
     <title>${title}</title>
+    <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="description" content="${description}" />
     <link rel="canonical" href="${canonicalUrl}" />
     <meta property="og:locale" content="vi_VN" />
@@ -53,5 +54,6 @@ export async function onRequestGet(context) {
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   return new Response(html, { status: 200, headers });
 }
