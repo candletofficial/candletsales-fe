@@ -15,7 +15,7 @@ const PUBLIC_ROUTES = {
         '@id': `${SITE_ORIGIN}/#organization`,
         name: 'Candlet',
         url: SITE_ORIGIN,
-        logo: `${SITE_ORIGIN}/favicon-96.png`,
+        logo: `${SITE_ORIGIN}/brand-logo.png`,
         email: 'candlet.official@gmail.com',
         telephone: '+84328624761',
       },

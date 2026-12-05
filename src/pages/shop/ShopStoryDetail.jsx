@@ -97,7 +97,7 @@ export default function ShopStoryDetail() {
         publisher: {
           '@type': 'Organization',
           name: 'Candlet',
-          logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/favicon-96.png` },
+          logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/brand-logo.png` },
         },
         mainEntityOfPage: `${SITE_ORIGIN}${canonicalPath}`,
       },
