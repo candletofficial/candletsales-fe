@@ -1933,7 +1933,7 @@ export default function Settings() {
                         )}
                       </div>
                       <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-3xl leading-relaxed">
-                        Hệ thống dùng Open API để kiểm tra kết nối và đối chiếu mã đơn Pancake ở chế độ chỉ đọc. Trạng thái thanh toán vẫn lấy từ dữ liệu đã xác minh trên Shopee. API key được mã hóa ở backend và không trả lại trình duyệt sau khi lưu.
+                        Khi Pancake chuyển đơn Shopee sang trạng thái <strong>Đã đối soát</strong>, hệ thống tự ghi nhận khoản thanh toán ngay qua webhook. Tác vụ đồng bộ bên dưới chạy định kỳ để bắt lại các webhook bị bỏ lỡ. Nút xác nhận thủ công trên trang đơn hàng vẫn được giữ lại. API key được mã hóa ở backend và không trả lại trình duyệt sau khi lưu.
                       </p>
                     </div>
                   </div>

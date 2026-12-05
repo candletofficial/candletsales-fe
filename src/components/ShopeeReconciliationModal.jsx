@@ -61,7 +61,7 @@ export default function ShopeeReconciliationModal({ onClose, onSuccess }) {
         <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
           <div>
             <h2 id="shopee-reconciliation-title" className="text-lg font-extrabold text-slate-900">Đối soát Shopee qua Pancake</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Kiểm tra mã đơn qua Pancake ở chế độ chỉ đọc</p>
+            <p className="mt-0.5 text-xs text-slate-500">Tự ghi nhận khi Pancake chuyển đơn sang Đã đối soát</p>
           </div>
           <button type="button" onClick={onClose} className="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" aria-label="Đóng">
             <span className="material-symbols-outlined">close</span>
@@ -88,7 +88,7 @@ export default function ShopeeReconciliationModal({ onClose, onSuccess }) {
               </div>
               {report && (
                 <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                  Đã kiểm tra {report.fetched} đơn, khớp {report.matched} đơn. {report.missingLocal} đơn chưa có trong hệ thống. Không thay đổi trạng thái tiền hoặc số dư.
+                  Đã kiểm tra {report.fetched} đơn, khớp {report.matched} đơn và cập nhật {report.changed || 0} khoản thanh toán. {report.missingLocal} đơn chưa có trong hệ thống.
                 </div>
               )}
               <p className="mt-4 text-xs text-slate-500">
@@ -101,7 +101,7 @@ export default function ShopeeReconciliationModal({ onClose, onSuccess }) {
         <footer className="flex gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Đóng</button>
           <button type="button" onClick={run} disabled={running || loading || !status?.configured} className="flex-1 rounded-xl bg-[#ee4d2d] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#d84324] disabled:cursor-not-allowed disabled:opacity-50">
-            {running ? 'Đang kiểm tra...' : 'Kiểm tra Pancake'}
+            {running ? 'Đang đối soát...' : 'Đối soát ngay'}
           </button>
         </footer>
       </section>

@@ -2625,6 +2625,10 @@ export default function OrderManagement() {
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get('q') || '';
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, datePreset, customFrom, customTo, sourceFilter, statusFilter, shippingFilter]);
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
@@ -2724,9 +2728,33 @@ export default function OrderManagement() {
   };
 
   // Filtered orders theo bộ lọc tìm kiếm, thời gian & nguồn (KHÔNG lọc theo trạng thái)
+  const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase('vi');
+  const matchesOrderSearch = useCallback((order) => {
+    if (!normalizedSearchQuery) return true;
+
+    const searchableValues = [
+      order.orderId,
+      order._id,
+      order.pancake_order_id,
+      order.customer_name,
+      order.customer_phone,
+      order.customer_address,
+      order.tracking_number,
+      order.custom_group,
+      ...(order.items || []).flatMap(item => [
+        item.product_name,
+        item.productId,
+        item.sku_id,
+        item.sku_label,
+      ]),
+    ];
+
+    return searchableValues.some(value => String(value || '').toLocaleLowerCase('vi').includes(normalizedSearchQuery));
+  }, [normalizedSearchQuery]);
+
   const baseFilteredOrders = orders.filter(o => {
-    // Lọc theo mã đơn hàng
-    if (searchQuery && !((o.orderId || '').toLowerCase().includes(searchQuery.toLowerCase()) || (o._id || '').toLowerCase().includes(searchQuery.toLowerCase()))) return false;
+    // Tìm kiếm trên toàn bộ đơn hàng, không bị giới hạn bởi các bộ lọc đang chọn.
+    if (normalizedSearchQuery) return matchesOrderSearch(o);
 
     // Lọc theo nguồn
     const orderSource = o.source || 'khác';
@@ -2761,6 +2789,8 @@ export default function OrderManagement() {
 
   // Lọc thêm theo trạng thái & hình thức vận chuyển để hiển thị trên bảng
   const filteredOrders = baseFilteredOrders.filter(o => {
+    if (normalizedSearchQuery) return true;
+
     // Lọc theo hình thức giao hàng: CHỈ đơn Website hỏa tốc CHƯA ĐƯỢC CHẤP NHẬN (chờ xác nhận)
     if (shippingFilter === 'express') {
       const isWebsiteExpressPending = 
