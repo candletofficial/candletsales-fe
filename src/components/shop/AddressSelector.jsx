@@ -901,9 +901,6 @@ export default function AddressSelector({
         noteVal = noteMatch[2].trim();
       }
 
-      // Tọa độ ban đầu mặc định theo tỉnh thành nếu có
-      const defaultCoord = matchedProvince ? locationService.getProvinceCoord(matchedProvince.name) : null;
-
       const data = {
         province: matchedProvince,
         district: matchedDistrict,
@@ -912,7 +909,10 @@ export default function AddressSelector({
         addressNote: noteVal,
         fullAddress: initialAddress,
         generalAddress: [matchedWard?.name, matchedDistrict?.name, matchedProvince?.name].filter(Boolean).join(', '),
-        coords: defaultCoord,
+        // Do not expose the province centre as the delivery point. Checkout
+        // would otherwise calculate a plausible but incorrect distance until
+        // the customer opened the map and confirmed the address again.
+        coords: null,
         isValid: Boolean(matchedProvince && matchedWard && streetVal),
         isMergedMode: !matchedDistrict,
         provinceCode: String(matchedProvince.code),
@@ -924,10 +924,13 @@ export default function AddressSelector({
       setSavedData(data);
       notifyChange(data);
 
-      // Geocode tọa độ nền
+      // Geocode the saved address in the background and notify checkout again
+      // so distance/express pricing becomes accurate without extra clicks.
       locationService.geocodeAddress(initialAddress).then(geo => {
         if (geo?.lat && geo?.lng) {
-          setSavedData(prev => prev ? { ...prev, coords: { lat: geo.lat, lng: geo.lng } } : prev);
+          const locatedData = { ...data, coords: { lat: geo.lat, lng: geo.lng } };
+          setSavedData(locatedData);
+          notifyChange(locatedData);
         }
       });
     };
