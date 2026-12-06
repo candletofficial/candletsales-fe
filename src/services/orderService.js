@@ -13,6 +13,7 @@ export const orderService = {
   markAsReturned: (id, returnCost) => api.patch(`/orders/${id}/return`, { returnCost }),
   markAsRefunded: (id, refundTransactionId) => api.patch(`/orders/${id}/refund`, { refund_transaction_id: refundTransactionId }),
   markMarketplaceSettled: (id, amount) => api.patch(`/orders/${id}/marketplace-settlement`, { amount }),
+  markAsSeeding: (id, seedingCost) => api.patch(`/orders/${id}/seeding`, { seeding_cost: seedingCost }),
   updateDeliveryStatus: (id, data) => api.patch(`/orders/${id}/delivery-status`, data),
   
   // Customer Shop APIs

@@ -59,7 +59,7 @@ const today = () => {
 };
 
 // ── Modal Tạo / Chỉnh sửa đơn hàng ───────────────────────────────
-function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, onMaterialsSaved, onTrackingCreated, onStatusSaved, isReplacementMode = false, isSeedingMode = false }) {
+function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, onMarkSeeding, onMaterialsSaved, onTrackingCreated, onStatusSaved, isReplacementMode = false, isSeedingMode = false }) {
   const isEdit = !!order;
   const [items, setItems] = useState(order?.items?.map(i => ({ ...i })) || []);
   const [materialsIndex, setMaterialsIndex] = useState(null);
@@ -1645,6 +1645,21 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                     {isReturning ? 'Xác nhận đã hoàn về' : 'Đánh dấu hoàn hàng'}
                   </button>
                 )}
+                {order.source === 'shopee'
+                  && !order.is_seeding
+                  && order.payment_status !== 'paid'
+                  && order.marketplace_reconciliation?.settlement_state !== 'settled'
+                  && !['returned', 'failed', 'cancelled'].includes(order.delivery_status) && (
+                  <button
+                    type="button"
+                    onClick={onMarkSeeding}
+                    disabled={Boolean(statusSaving)}
+                    className="px-3.5 py-2 text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  >
+                    <span className="material-symbols-outlined text-[17px]">campaign</span>
+                    Đánh dấu seeding
+                  </button>
+                )}
                 
                 <button
                   type="button"
@@ -2252,7 +2267,65 @@ function DeleteModal({ order, onClose, onConfirm, loading }) {
   );
 }
 
-// ── Modal Xác nhận đánh dấu đơn hoàn ────────────────────────────────
+function MarkSeedingModal({ order, onClose, onConfirm, loading }) {
+  const [cost, setCost] = useState('');
+  const numericCost = Number(cost);
+  const expectedPayout = Number(order.marketplace_reconciliation?.amount || order.total_price || 0);
+
+  return (
+    <div className="fixed inset-0 z-[110] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-white/80 bg-white shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-slate-200 px-6 py-5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+            <span className="material-symbols-outlined">campaign</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-black text-slate-900">Đánh dấu đơn seeding</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Đơn #{order.orderId} · Shopee dự kiến thanh toán {formatPrice(expectedPayout)}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div className="space-y-4 px-6 py-5">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-bold text-slate-800">Chi phí cho đơn seeding</span>
+            <div className="relative">
+              <input
+                autoFocus
+                type="number"
+                min="1"
+                step="1000"
+                value={cost}
+                onChange={event => setCost(event.target.value)}
+                placeholder="Nhập số tiền"
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 pr-10 text-right font-mono text-base font-bold outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">đ</span>
+            </div>
+          </label>
+
+          <div className="rounded-2xl border border-purple-100 bg-purple-50/70 p-4 text-xs leading-5 text-slate-700">
+            <p><strong>{numericCost > 0 ? formatPrice(numericCost) : 'Chi phí đã nhập'}</strong> sẽ bị trừ ngay khỏi tài sản chung.</p>
+            <p>Nguyên vật liệu công thức sản phẩm được hoàn lại; vật liệu đóng gói/giao hàng vẫn được tính.</p>
+            <p>Khoản Shopee thanh toán sau này vẫn cộng vào tài khoản Shopee, nhưng đơn không được tính vào doanh thu hệ thống.</p>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+          <button type="button" onClick={onClose} disabled={loading} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-white disabled:opacity-50">Hủy</button>
+          <button type="button" onClick={() => onConfirm(numericCost)} disabled={loading || !Number.isFinite(numericCost) || numericCost <= 0} className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-purple-800 disabled:opacity-40">
+            {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />}
+            Xác nhận seeding
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Modal chi phí đơn hàng ──────────────────────────────────────────
 function OrderCostModal({ order, productMap, onClose }) {
   const isCancelled = order.status === 'cancelled' || order.delivery_status === 'cancelled';
   const isReturned = order.status === 'returned'
@@ -2281,8 +2354,8 @@ function OrderCostModal({ order, productMap, onClose }) {
     countedRevenue = 0;
     note = 'Đơn hoàn bị loại khỏi doanh thu và giá vốn; báo cáo chỉ trừ chi phí hoàn hàng.';
   } else if (order.is_seeding) {
-    countedCost = productCost + packagingCost + customOtherCost + logisticsCost + seedingCost - (Number(order.total_price) || 0);
-    note = 'Đơn seeding không ghi nhận doanh thu; giá trị đơn được bù trừ vào tổng chi phí seeding.';
+    countedCost = packagingCost + logisticsCost + seedingCost;
+    note = 'Đơn seeding không ghi nhận doanh thu và không tiêu hao nguyên vật liệu công thức; chỉ tính chi phí seeding, đóng gói và vận chuyển.';
   } else if (order.is_replacement) {
     note = 'Đơn giao bù không ghi nhận doanh thu; toàn bộ chi phí trực tiếp được tính là chi phí giao bù.';
   }
@@ -2294,12 +2367,12 @@ function OrderCostModal({ order, productMap, onClose }) {
       : order.is_replacement ? 'Đơn giao bù'
         : order.is_seeding ? 'Đơn seeding' : 'Đơn bán hàng';
   const costRows = [
-    ['Giá vốn sản phẩm', productCost, 'inventory_2'],
+    ...(!order.is_seeding ? [['Giá vốn sản phẩm', productCost, 'inventory_2']] : []),
     ...(!isCustomOrder ? [['Chi phí đóng gói', packagingCost, 'package_2']] : []),
     ...(isCustomOrder && customOtherCost > 0 ? [['Chi phí khác', customOtherCost, 'receipt_long']] : []),
     ['Chi phí vận chuyển', logisticsCost, 'local_shipping'],
     ...(isReturned ? [['Chi phí hoàn hàng', returnCost, 'assignment_return']] : []),
-    ...(order.is_seeding ? [['Chi phí seeding bổ sung', seedingCost, 'featured_seasonal_and_gifts'], ['Giá trị đơn bù trừ', -(Number(order.total_price) || 0), 'remove_circle']] : []),
+    ...(order.is_seeding ? [['Chi phí seeding', seedingCost, 'featured_seasonal_and_gifts']] : []),
   ];
 
   return (
@@ -2695,6 +2768,20 @@ export default function OrderManagement() {
     }
   };
 
+  const handleMarkSeeding = async (seedingCost) => {
+    setActionLoading(true);
+    try {
+      const response = await orderService.markAsSeeding(modal.data._id, seedingCost);
+      showToast(response.data?.message || 'Đã đánh dấu đơn seeding.');
+      setModal(null);
+      await fetchData();
+    } catch (error) {
+      showToast(error.response?.data?.message || 'Không thể đánh dấu đơn seeding.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleRefund = async (refundTransactionId) => {
     setActionLoading(true);
     try {
@@ -2834,7 +2921,9 @@ export default function OrderManagement() {
   const returnedOrders  = baseFilteredOrders.filter(o => o.status === 'returned' || ['returning', 'returned', 'failed'].includes(o.delivery_status));
   const totalRevenue = normalActiveOrders.reduce((s, o) => s + (o.total_price || 0), 0);
   const totalItems   = normalActiveOrders.reduce((s, o) => s + (o.items?.reduce((a, i) => a + i.quantity, 0) || 0), 0);
-  const totalCost    = activeOrders.reduce((s, o) => s + (o.seeding_cost || 0) + (o.items?.reduce((a, i) => a + currentItemUnitCost(i, productCostMap) * i.quantity, 0) || 0) + (o.logistics_cost || 0) + (o.custom_group ? (o.custom_other_cost || 0) : (o.packaging_cost || 0)), 0)
+  const totalCost    = activeOrders.reduce((s, o) => s + (o.is_seeding
+    ? (o.seeding_cost || 0) + (o.logistics_cost || 0) + (o.packaging_cost || 0)
+    : (o.items?.reduce((a, i) => a + currentItemUnitCost(i, productCostMap) * i.quantity, 0) || 0) + (o.logistics_cost || 0) + (o.custom_group ? (o.custom_other_cost || 0) : (o.packaging_cost || 0))), 0)
                      + returnedOrders.reduce((s, o) => s + (o.return_cost || 0), 0); // thêm chi phí hoàn
   const totalProfit  = totalRevenue - totalCost;
   const profitMargin = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : 0;
@@ -2883,6 +2972,7 @@ export default function OrderManagement() {
           }}
           onDelete={() => setModal({ type: 'delete', data: modal.data })}
           onMarkReturn={() => setModal({ type: 'return', data: modal.data })}
+          onMarkSeeding={() => setModal({ type: 'seeding', data: modal.data })}
           onMaterialsSaved={updatedOrder => {
             setOrders(current => current.map(order => order._id === updatedOrder._id ? { ...updatedOrder, tracking_token: order.tracking_token } : order));
             setModal(current => ({ ...current, data: { ...updatedOrder, tracking_token: current.data.tracking_token } }));
@@ -2894,6 +2984,14 @@ export default function OrderManagement() {
       )}
       {modal?.type === 'delete' && (
         <DeleteModal order={modal.data} onClose={() => setModal(null)} onConfirm={handleDelete} loading={actionLoading} />
+      )}
+      {modal?.type === 'seeding' && (
+        <MarkSeedingModal
+          order={modal.data}
+          onClose={() => setModal(null)}
+          onConfirm={handleMarkSeeding}
+          loading={actionLoading}
+        />
       )}
       {modal?.type === 'cost' && (
         <OrderCostModal order={modal.data} productMap={productCostMap} onClose={() => setModal(null)} />
@@ -3251,6 +3349,12 @@ export default function OrderManagement() {
                                 >
                                   <span className="material-symbols-outlined text-[12px] font-black">bolt</span>
                                   HỎA TỐC
+                                </span>
+                              )}
+                              {order.is_seeding && (
+                                <span className="inline-flex items-center gap-0.5 rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-purple-700">
+                                  <span className="material-symbols-outlined text-[12px]">campaign</span>
+                                  Seeding
                                 </span>
                               )}
                             </div>
