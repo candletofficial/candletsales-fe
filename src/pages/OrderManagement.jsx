@@ -61,6 +61,7 @@ const today = () => {
 // ── Modal Tạo / Chỉnh sửa đơn hàng ───────────────────────────────
 function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, onMarkSeeding, onMaterialsSaved, onTrackingCreated, onStatusSaved, isReplacementMode = false, isSeedingMode = false }) {
   const isEdit = !!order;
+  const isCancelledOrder = isEdit && (order?.status === 'cancelled' || order?.delivery_status === 'cancelled');
   const [items, setItems] = useState(order?.items?.map(i => ({ ...i })) || []);
   const [materialsIndex, setMaterialsIndex] = useState(null);
   // totalPrice = tiền hàng thuần (chưa bao gồm shipping_fee của khách, chưa trừ discount)
@@ -144,7 +145,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
   const [requiredDepositAmount, setRequiredDepositAmount] = useState(0);
 
   const handleStatusChange = async (nextStatus) => {
-    if (statusRequestRef.current || loading || linkLoading || confirmAcceptLoading || nextStatus === deliveryStatus) return;
+    if (isCancelledOrder || statusRequestRef.current || loading || linkLoading || confirmAcceptLoading || nextStatus === deliveryStatus) return;
     if (!isEdit) {
       setDeliveryStatus(nextStatus);
       return;
@@ -612,6 +613,12 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
 
         {/* Modal Body - 2 Columns Layout */}
         <div className="flex-1 overflow-y-auto p-6 bg-stone-50/50">
+          {isCancelledOrder && (
+            <div className="mb-5 p-3.5 bg-stone-100 border border-stone-300 text-stone-700 rounded-xl text-sm font-medium flex items-center gap-2.5">
+              <span className="material-symbols-outlined text-[20px] text-stone-500">lock</span>
+              <span>Đơn hàng đã huỷ — không thể chỉnh sửa thông tin, chỉ có thể xem hoặc xoá đơn.</span>
+            </div>
+          )}
           {error && (
             <div className="mb-5 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">error</span>
@@ -619,6 +626,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
             </div>
           )}
 
+          <fieldset disabled={isCancelledOrder} className={isCancelledOrder ? 'pointer-events-none opacity-85' : ''}>
           {/* ═══════════ FULL WIDTH: TIẾN TRÌNH TRẠNG THÁI GIAO HÀNG (ĐƠN WEBSITE) ═══════════ */}
           {isEdit && !order.pancake_order_id && (
             <section className="mb-5 rounded-2xl border border-blue-100 bg-white p-4 sm:p-5">
@@ -1628,6 +1636,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
               )}
             </div>
           </div>
+          </fieldset>
         </div>
 
         {/* Modal Footer */}
@@ -1635,7 +1644,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
           <div className="flex items-center gap-2">
             {isEdit && (
               <>
-                {order.status !== 'returned' && order.status !== 'cancelled' && !['returned', 'failed', 'cancelled'].includes(order.delivery_status) && !isReplacementMode && !isSeedingMode && (
+                {order.status !== 'returned' && !isCancelledOrder && !['returned', 'failed', 'cancelled'].includes(order.delivery_status) && !isReplacementMode && !isSeedingMode && (
                   <button
                     type="button"
                     onClick={onMarkReturn}
@@ -1647,6 +1656,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                   </button>
                 )}
                 {order.source === 'shopee'
+                  && !isCancelledOrder
                   && !order.is_seeding
                   && order.payment_status !== 'paid'
                   && order.marketplace_reconciliation?.settlement_state !== 'settled'
@@ -1677,10 +1687,10 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={onClose} disabled={Boolean(statusSaving)} className="px-4 py-2 text-on-surface-variant text-[14px] font-medium hover:bg-surface-container rounded-lg transition-colors">
-              Hủy
+              {isCancelledOrder ? 'Đóng' : 'Hủy'}
             </button>
             {!isEdit && <button type="button" onClick={e => handleSubmit(e, true)} disabled={loading || (!isSeeding && items.length === 0)} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary hover:bg-blue-50 disabled:opacity-40"><span aria-hidden="true" className="material-symbols-outlined text-lg">add_link</span>Tạo đơn & link theo dõi</button>}
-            {(!isEdit || order.status !== 'returned') && (
+            {(!isEdit || (order.status !== 'returned' && !isCancelledOrder)) && (
               <button onClick={e => handleSubmit(e, false)} disabled={loading || linkLoading || Boolean(statusSaving) || (!isSeeding && items.length === 0)}
                 className="px-6 py-2.5 bg-primary text-white text-[14px] font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center gap-2 shadow-sm">
                 {loading && <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
@@ -3517,7 +3527,12 @@ export default function OrderManagement() {
                         {/* 5. Trạng thái */}
                         <td className="px-5 py-3.5 text-center align-middle">
                           <div className="flex flex-col gap-1 items-center justify-center">
-                            {settlement?.state === 'settled' ? (
+                            {isCancelled ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 border border-stone-200">
+                                <span className="material-symbols-outlined text-[12px]">block</span>
+                                Đã huỷ
+                              </span>
+                            ) : settlement?.state === 'settled' ? (
                               <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <span className="material-symbols-outlined text-[13px]">check_circle</span>
                                 {settlement.amount < 0 ? 'Đã đối soát · Trừ số dư' : 'Shopee đã thanh toán'}
@@ -3699,18 +3714,32 @@ export default function OrderManagement() {
                             >
                               <span className="material-symbols-outlined text-[18px]">request_quote</span>
                             </button>
-                            <button
-                              type="button"
-                              disabled={Boolean(order.custom_group)}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!order.custom_group) setModal({ type: 'edit', data: order });
-                              }}
-                              className="w-8 h-8 rounded-xl bg-stone-100 hover:bg-primary hover:text-white text-stone-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-stone-100 disabled:hover:text-stone-600"
-                              title={order.custom_group ? 'Đơn custom đã được chốt' : 'Xem và chỉnh sửa đơn hàng'}
-                            >
-                              <span className="material-symbols-outlined text-[18px]">{order.custom_group ? 'lock' : 'edit_note'}</span>
-                            </button>
+                            {isCancelled ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setModal({ type: 'delete', data: order });
+                                }}
+                                className="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-600 hover:text-white text-red-600 border border-red-200 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                                title="Xóa đơn hàng đã huỷ"
+                              >
+                                <span className="material-symbols-outlined text-[18px]">delete</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={Boolean(order.custom_group)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!order.custom_group) setModal({ type: 'edit', data: order });
+                                }}
+                                className="w-8 h-8 rounded-xl bg-stone-100 hover:bg-primary hover:text-white text-stone-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-stone-100 disabled:hover:text-stone-600"
+                                title={order.custom_group ? 'Đơn custom đã được chốt' : 'Xem và chỉnh sửa đơn hàng'}
+                              >
+                                <span className="material-symbols-outlined text-[18px]">{order.custom_group ? 'lock' : 'edit_note'}</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
