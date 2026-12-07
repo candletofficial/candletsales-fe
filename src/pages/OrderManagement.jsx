@@ -23,7 +23,7 @@ const formatDate = (d) =>
 const marketplaceSettlement = (order) => {
   const reconciliation = order?.marketplace_reconciliation;
   const amount = Number(reconciliation?.amount || 0);
-  if (order?.source !== 'shopee' || amount <= 0) return null;
+  if (order?.source !== 'shopee' || !reconciliation || !Number.isFinite(amount)) return null;
   return {
     amount,
     // Các đơn cũ dùng `expected`; trên giao diện chúng đều là đơn chờ thanh toán.
@@ -65,6 +65,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
   const [materialsIndex, setMaterialsIndex] = useState(null);
   // totalPrice = tiền hàng thuần (chưa bao gồm shipping_fee của khách, chưa trừ discount)
   const [totalPrice, setTotalPrice] = useState(order ? (() => {
+    if (order.source === 'shopee') return order.total_price + (order.discount_amount || 0);
     if (order.source === 'website') {
       // Website: total_price = tiền hàng + shipping_fee - discount
       return order.total_price - (order.shipping_fee || 0) + (order.discount_amount || 0);
@@ -192,7 +193,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
           finalOrderedAt = new Date(order.ordered_at);
         }
 
-        const finalPrice = isReplacement ? 0 : isSeeding ? totalPrice : Math.max(0, (() => {
+        const finalPrice = isReplacement ? 0 : isSeeding ? totalPrice : Math.max(source === 'shopee' ? -Infinity : 0, (() => {
           const base = totalPrice - appliedDiscount.amount;
           if (source === 'website') return base + shippingFee;
           return base;
@@ -445,7 +446,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
       // Tính final total_price (số tiền khách phải trả)
       // Website: tiền hàng + shipping_fee - discount (logistics_cost không cộng vào khách trả)
       // Non-website: logistics_cost là chi phí shop, không nằm trong tiền khách trả.
-      const finalPrice = isReplacement ? 0 : isSeeding ? totalPrice : Math.max(0, (() => {
+      const finalPrice = isReplacement ? 0 : isSeeding ? totalPrice : Math.max(source === 'shopee' ? -Infinity : 0, (() => {
         const base = totalPrice - appliedDiscount.amount;
         if (source === 'website') return base + shippingFee;
         // Phí vận chuyển ngoài website do shop chịu.
@@ -561,7 +562,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                   shippingMethod: shippingMethod || order.shippingMethod,
                   payment_method: paymentMethod || order.payment_method,
                   source: source || order.source,
-                  total_price: isReplacement ? 0 : isSeeding ? totalPrice : Math.max(0, (() => {
+                  total_price: isReplacement ? 0 : isSeeding ? totalPrice : Math.max(source === 'shopee' ? -Infinity : 0, (() => {
                     const base = totalPrice - appliedDiscount.amount;
                     if (source === 'website') return base + shippingFee;
                     return base;
@@ -1260,7 +1261,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                     <p className="text-[10.5px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
                       <span className="material-symbols-outlined text-[13px]">account_balance</span>
                       Tiền thực về tài khoản: {Math.round(
-                        (isReplacement ? 0 : isSeeding ? totalPrice : Math.max(0, (() => {
+                        (isReplacement ? 0 : isSeeding ? totalPrice : Math.max(source === 'shopee' ? -Infinity : 0, (() => {
                           const base = totalPrice - appliedDiscount.amount;
                           if (source === 'website') return base + shippingFee;
                           return base;
@@ -1507,7 +1508,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                           <input
                             id="order-subtotal"
                             type="number"
-                            min="0"
+                            min={source === 'shopee' ? undefined : 0}
                             step="1"
                             required
                             value={totalPrice}
@@ -1594,7 +1595,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                           Doanh thu thực (sau trừ phí ship shop chịu):
                         </span>
                         <span className="font-mono font-semibold text-stone-700">
-                          {formatPrice(Math.max(0, (() => {
+                          {formatPrice(Math.max(source === 'shopee' ? -Infinity : 0, (() => {
                             const base = totalPrice - appliedDiscount.amount;
                             const gross = source === 'website' ? base + shippingFee : base;
                             return gross - logisticsCost;
@@ -1810,7 +1811,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
           customerAddress={customerAddress}
           shippingMethod={shippingMethod}
           paymentMethod={paymentMethod}
-          finalPrice={isReplacement ? 0 : isSeeding ? totalPrice : Math.max(0, (() => {
+          finalPrice={isReplacement ? 0 : isSeeding ? totalPrice : Math.max(source === 'shopee' ? -Infinity : 0, (() => {
             const base = totalPrice - appliedDiscount.amount;
             if (source === 'website') return base + shippingFee;
             return base;
@@ -2270,7 +2271,7 @@ function DeleteModal({ order, onClose, onConfirm, loading }) {
 function MarkSeedingModal({ order, onClose, onConfirm, loading }) {
   const [cost, setCost] = useState('');
   const numericCost = Number(cost);
-  const expectedPayout = Number(order.marketplace_reconciliation?.amount || order.total_price || 0);
+  const expectedPayout = Number(order.marketplace_reconciliation?.amount ?? order.total_price ?? 0);
 
   return (
     <div className="fixed inset-0 z-[110] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
@@ -2734,6 +2735,32 @@ export default function OrderManagement() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
+  // Show webhook/scheduler changes without requiring a full page reload.
+  useEffect(() => {
+    if (loading || modal) return;
+    let disposed = false;
+    let inFlight = false;
+    const refreshOrders = async () => {
+      if (document.visibilityState !== 'visible' || inFlight) return;
+      inFlight = true;
+      try {
+        const response = await orderService.getOrders();
+        if (!disposed && response.data?.success) setOrders(response.data.data);
+      } catch {
+        // Keep the current list on a temporary connection failure.
+      } finally {
+        inFlight = false;
+      }
+    };
+    const timer = window.setInterval(refreshOrders, 30000);
+    window.addEventListener('focus', refreshOrders);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshOrders);
+    };
+  }, [loading, modal]);
+
   const handleSave = (savedOrder, options = {}) => {
     setModal(options.keepOpen && savedOrder?._id ? { type: 'edit', data: savedOrder } : null);
     showToast(modal?.type === 'edit' ? 'Đã cập nhật đơn hàng' : 'Đã tạo đơn hàng mới');
@@ -2798,7 +2825,7 @@ export default function OrderManagement() {
 
   const handleMarketplaceSettlement = async (order, amount) => {
     const confirmed = window.confirm(
-      `Xác nhận Shopee đã thanh toán ${formatPrice(amount)} cho đơn #${order.orderId}?\n\nDoanh thu sẽ được ghi nhận vào tài khoản Shopee.`
+      `Xác nhận đã đối soát ${formatPrice(amount)} cho đơn #${order.orderId}?\n\n${amount < 0 ? `Số dư Shopee sẽ giảm ${formatPrice(Math.abs(amount))}.` : 'Doanh thu sẽ được ghi nhận vào tài khoản Shopee.'}`
     );
     if (!confirmed) return;
 
@@ -3317,7 +3344,7 @@ export default function OrderManagement() {
                     const isTransferPaid = ['paid', 'refund_pending'].includes(order.payment_status)
                       || (isManualTransfer && !['failed', 'refunded'].includes(order.payment_status));
                     const settlement = marketplaceSettlement(order);
-                    const displayedOrderAmount = settlement?.amount || Number(order.total_price || 0);
+                    const displayedOrderAmount = settlement?.amount ?? Number(order.total_price || 0);
 
                     return (
                       <tr
@@ -3493,7 +3520,7 @@ export default function OrderManagement() {
                             {settlement?.state === 'settled' ? (
                               <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 <span className="material-symbols-outlined text-[13px]">check_circle</span>
-                                Shopee đã thanh toán
+                                {settlement.amount < 0 ? 'Đã đối soát · Trừ số dư' : 'Shopee đã thanh toán'}
                               </span>
                             ) : isReturning ? (
                               <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-300">
@@ -3504,7 +3531,7 @@ export default function OrderManagement() {
                               <>
                                 <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
                                   <span className="material-symbols-outlined text-[13px]">payments</span>
-                                  Chờ thanh toán
+                                  {settlement.amount < 0 ? 'Chờ đối soát' : 'Chờ thanh toán'}
                                 </span>
                                 <button
                                   type="button"
@@ -3515,7 +3542,7 @@ export default function OrderManagement() {
                                   }}
                                   className="text-[9.5px] font-bold text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900 disabled:cursor-wait disabled:opacity-50"
                                 >
-                                  {settlingOrderId === order._id ? 'Đang ghi nhận...' : 'Shopee đã thanh toán'}
+                                  {settlingOrderId === order._id ? 'Đang ghi nhận...' : settlement.amount < 0 ? 'Xác nhận đã đối soát' : 'Shopee đã thanh toán'}
                                 </button>
                               </>
                             ) : ((order.source === 'website' || order.tracking_enabled) && !isReturned && order.status !== 'cancelled' ? (
