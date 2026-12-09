@@ -3542,6 +3542,11 @@ export default function OrderManagement() {
                                 <span className="material-symbols-outlined text-[13px]">assignment_return</span>
                                 Đang hoàn về
                               </span>
+                            ) : isReturned ? (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                                <span className="material-symbols-outlined text-[13px]">assignment_return</span>
+                                Hoàn hàng
+                              </span>
                             ) : settlement?.state === 'pending' ? (
                               <>
                                 <span className="inline-flex items-center gap-1 text-[10.5px] uppercase font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
