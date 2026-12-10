@@ -1,198 +1,117 @@
 import React from 'react';
 
-const formatCurrency = (amount) => {
-  if (amount === undefined || amount === null) return '0 ₫';
-  return Math.round(amount).toLocaleString('vi-VN') + ' ₫';
-};
-
-const formatPercent = (percent) => {
-  if (percent === undefined || percent === null) return '0%';
-  return percent.toFixed(1) + '%';
-};
+const currency = value => `${Math.round(Number(value) || 0).toLocaleString('vi-VN')} ₫`;
+const percent = value => `${(Number(value) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+const count = value => (Number(value) || 0).toLocaleString('vi-VN');
 
 export default function DetailedAnalysisModal({ isOpen, onClose, data, periodLabel }) {
+  const orders = Array.isArray(data?.allOrders) ? data.allOrders : [];
+  const hasOrderDetails = Array.isArray(data?.allOrders);
+  const isCancelled = order => order.status === 'cancelled' || order.delivery_status === 'cancelled';
+  const isReturned = order => order.status === 'returned' || ['returning', 'returned', 'failed'].includes(order.delivery_status);
+
+  const totalRevenue = Number(data?.totalRevenue || 0);
+  const realProfit = Number(data?.realProfit || 0);
+  const totalOrders = hasOrderDetails ? orders.length : Number(data?.newOrders || 0) + Number(data?.returnedOrders || 0);
+  const cancelledOrders = hasOrderDetails ? orders.filter(isCancelled).length : Number(data?.cancelledOrders || 0);
+  const returnedOrders = hasOrderDetails ? orders.filter(order => !isCancelled(order) && isReturned(order)).length : Number(data?.returnedOrders || 0);
+  const replacementOrders = hasOrderDetails ? orders.filter(order => order.is_replacement).length : Number(data?.replacementOrders || 0);
+  const seedingOrders = hasOrderDetails ? orders.filter(order => order.is_seeding).length : 0;
+  const completedOrders = hasOrderDetails
+    ? orders.filter(order => !isCancelled(order) && !isReturned(order) && !order.is_replacement && !order.is_seeding).length
+    : Number(data?.newOrders || 0);
+  const averageOrderValue = completedOrders > 0 ? totalRevenue / completedOrders : 0;
+  const profitMargin = totalRevenue > 0 ? (realProfit / totalRevenue) * 100 : 0;
+
+  const costs = [
+    { label: 'Giá vốn', amount: data?.cogs, color: '#169B62' },
+    { label: 'Quảng cáo', amount: data?.adCost, color: 'var(--admin-theme-primary, #4A2C2A)' },
+    { label: 'Vận chuyển', amount: data?.logisticsCost, color: '#E5A900' },
+    { label: 'Hoàn hàng', amount: data?.returnCost, color: '#DB4D4D' },
+    { label: 'Giao bù', amount: data?.replacementCost, color: '#7648D8' },
+    { label: 'Affiliate', amount: data?.affiliateFee, color: '#64748B' },
+  ].map(item => ({ ...item, amount: Number(item.amount) || 0 }));
+  const totalCosts = costs.reduce((sum, item) => sum + item.amount, 0);
+
   if (!isOpen || !data) return null;
 
-  // Tính toán các chỉ số phái sinh
-  const totalRevenue = data.totalRevenue || 0;
-  const totalOrders = data.newOrders || 0; // Đã bao gồm mọi đơn
-  const returnedOrders = data.returnedOrders || 0;
-  
-  // Đơn hoàn thành (Thực tế tạo ra doanh thu)
-  const completedOrders = Math.max(0, totalOrders - returnedOrders);
-  
-  // AOV: Doanh thu trung bình trên mỗi đơn hoàn thành
-  const aov = completedOrders > 0 ? totalRevenue / completedOrders : 0;
-  
-  const cogs = data.cogs || 0;
-  const adCost = data.adCost || 0;
-  const affiliateFee = data.affiliateFee || 0;
-  const returnCost = data.returnCost || 0;
-  const logisticsCost = data.logisticsCost || 0;
-  const replacementCost = data.replacementCost || 0;
-  const replacementOrders = data.replacementOrders || 0;
-  const seedingCost = data.seedingCost || 0;
-  const realProfit = data.realProfit || 0;
-  
-  // Margin
-  const profitMargin = totalRevenue > 0 ? (realProfit / totalRevenue) * 100 : 0;
-  
-  // Chi phí QC / Đơn
-  const adCostPerOrder = totalOrders > 0 ? adCost / totalOrders : 0;
-
-  const returnRate = data.returnRate || 0;
-  const inventoryValue = data.inventoryValue || 0;
-
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-[fadeIn_0.2s_ease]">
-      <div className="bg-surface-container-lowest rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-outline-variant/30 flex justify-between items-center bg-white sticky top-0 z-10">
-          <div>
-            <h2 className="text-[20px] font-black text-on-surface flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[28px]">query_stats</span>
-              Phân tích chi tiết hiệu quả kinh doanh
-            </h2>
-            <p className="text-[13px] text-on-surface-variant mt-1 font-medium">
-              Kỳ báo cáo: <span className="font-bold text-primary">{periodLabel}</span>
-            </p>
-          </div>
-          <button 
-            onClick={onClose}
-            className="w-10 h-10 rounded-full hover:bg-surface-container flex items-center justify-center transition-colors text-on-surface-variant"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 bg-surface-container-low/30">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            {/* Nhóm 1: Doanh số & Sản lượng */}
-            <div className="space-y-4">
-              <h3 className="text-[14px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-2 border-b border-outline-variant/30 pb-2">
-                <span className="material-symbols-outlined text-[18px]">shopping_cart</span>
-                Doanh số & Đơn hàng
-              </h3>
-              
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30">
-                <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Tổng Doanh Thu</p>
-                <p className="text-[22px] font-black text-primary">{formatCurrency(totalRevenue)}</p>
-                <p className="text-[11px] text-on-surface-variant mt-1">Chỉ tính các đơn giao thành công</p>
-              </div>
-              
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30 grid grid-cols-3 gap-4">
-                <div>
-                  <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Tổng Đơn</p>
-                  <p className="text-[18px] font-bold text-on-surface">{totalOrders}</p>
-                </div>
-                <div>
-                  <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Bị Hoàn</p>
-                  <p className="text-[18px] font-bold text-[#d97706]">{returnedOrders}</p>
-                </div>
-                <div>
-                  <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Giao Bù</p>
-                  <p className="text-[18px] font-bold text-error">{replacementOrders}</p>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30 bg-primary-container/20 border-primary/20">
-                <p className="text-[12px] text-primary font-bold mb-1">AOV (Giá trị TB / Đơn)</p>
-                <p className="text-[18px] font-black text-primary">{formatCurrency(aov)}</p>
-              </div>
-            </div>
-
-            {/* Nhóm 2: Cấu trúc Chi phí */}
-            <div className="space-y-4">
-              <h3 className="text-[14px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-2 border-b border-outline-variant/30 pb-2">
-                <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-                Cấu trúc Chi phí
-              </h3>
-              
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30 space-y-4">
-                <div className="flex justify-between items-center">
-                  <p className="text-[13px] text-on-surface-variant font-semibold">Giá trị xuất kho (COGS)</p>
-                  <p className="text-[15px] font-bold text-[#8b2d00]">{formatCurrency(cogs)}</p>
-                </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[13px] text-on-surface-variant font-semibold">Chi phí quảng cáo</p>
-                  <p className="text-[15px] font-bold text-[#dc2626]">{formatCurrency(adCost)}</p>
-                </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[13px] text-on-surface-variant font-semibold">Phí Affiliate</p>
-                  <p className="text-[15px] font-bold text-[#EC4899]">{formatCurrency(affiliateFee)}</p>
-                </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[13px] text-on-surface-variant font-semibold">Chi phí vận chuyển (Ship)</p>
-                  <p className="text-[15px] font-bold text-secondary">{formatCurrency(logisticsCost)}</p>
-                </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[13px] text-on-surface-variant font-semibold">Thiệt hại hoàn hàng</p>
-                  <p className="text-[15px] font-bold text-[#d97706]">{formatCurrency(returnCost)}</p>
-                </div>
-                <div className="flex justify-between items-center border-t border-outline-variant/30 pt-3">
-                  <p className="text-[13px] text-error font-bold flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">local_shipping</span> 
-                    Chi phí Đơn giao bù
-                  </p>
-                  <p className="text-[15px] font-black text-error">{formatCurrency(replacementCost)}</p>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30 bg-error-container/20 border-error/20">
-                <p className="text-[12px] text-error font-bold mb-1">CP Quảng cáo / Đơn (CAC)</p>
-                <p className="text-[18px] font-black text-error">{formatCurrency(adCostPerOrder)}</p>
-              </div>
-            </div>
-
-            {/* Nhóm 3: Hiệu quả & Tồn kho */}
-            <div className="space-y-4">
-              <h3 className="text-[14px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-2 border-b border-outline-variant/30 pb-2">
-                <span className="material-symbols-outlined text-[18px]">trending_up</span>
-                Hiệu quả Lợi nhuận
-              </h3>
-              
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-[#059669]/30 bg-[#d1fae5]/30">
-                <p className="text-[12px] text-[#059669] font-bold mb-1 uppercase tracking-wider">Lợi Nhuận Ròng (Tiền Mặt)</p>
-                <p className={`text-[24px] font-black ${realProfit >= 0 ? 'text-[#059669]' : 'text-error'}`}>
-                  {formatCurrency(realProfit)}
-                </p>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className={`px-2 py-0.5 rounded-md text-[12px] font-bold ${profitMargin >= 0 ? 'bg-[#059669] text-white' : 'bg-error text-white'}`}>
-                    Biên LN: {formatPercent(profitMargin)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-4 shadow-sm border border-outline-variant/30 grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Tỉ lệ Hoàn Đơn</p>
-                  <p className="text-[18px] font-bold text-[#d97706]">{formatPercent(returnRate)}</p>
-                </div>
-                <div>
-                  <p className="text-[12px] text-on-surface-variant font-semibold mb-1">Giá Trị Tồn Kho</p>
-                  <p className="text-[15px] font-bold text-on-surface mt-1">{formatCurrency(inventoryValue)}</p>
-                </div>
-              </div>
-
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 backdrop-blur-sm sm:p-5 animate-[fadeIn_0.2s_ease]">
+      <section role="dialog" aria-modal="true" aria-labelledby="business-performance-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[20px] border border-outline-variant/70 bg-surface-container-lowest shadow-[0_24px_70px_rgba(28,20,16,.22)]">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-outline-variant/60 bg-white px-5 py-4 sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-container text-primary"><span className="material-symbols-outlined text-[21px]">query_stats</span></span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-secondary">Báo cáo kinh doanh</p>
+              <h2 id="business-performance-title" className="mt-1 text-[18px] font-bold tracking-[-.025em] text-on-surface sm:text-[20px]">Hiệu quả kinh doanh</h2>
+              <p className="mt-1 truncate text-xs text-on-surface-variant">Kỳ báo cáo: <strong className="font-semibold text-primary">{periodLabel}</strong></p>
             </div>
           </div>
-          
-          {/* Note / Giải thích */}
-          <div className="mt-6 bg-secondary-container/20 border border-secondary-container/50 rounded-xl p-4 text-[12px] text-on-surface-variant">
-            <h4 className="font-bold text-on-surface mb-2 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px]">info</span> Ghi chú thuật toán:
-            </h4>
-            <ul className="list-disc list-inside space-y-1.5 opacity-80">
-              <li><strong>Doanh thu</strong>: Chỉ cộng dồn từ những đơn hàng có trạng thái "Hoàn thành". Đơn bị hoàn và Đơn giao bù không được tính vào doanh thu.</li>
-              <li><strong>Lợi nhuận ròng</strong>: Bằng Doanh thu trừ đi toàn bộ Cấu trúc chi phí (Giá trị xuất kho + Quảng cáo + Phí Affiliate + Phí ship + Hoàn hàng + Đơn giao bù).</li>
-              <li><strong>AOV (Average Order Value)</strong>: Giá trị trung bình mang lại trên mỗi đơn hàng giao thành công.</li>
-              <li><strong>CP Quảng cáo / Đơn</strong>: Giúp đo lường chi phí Marketing trung bình bỏ ra để chốt được 1 đơn hàng trong kỳ.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+          <button type="button" onClick={onClose} aria-label="Đóng báo cáo hiệu quả kinh doanh" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-outline-variant/70 bg-white text-on-surface-variant transition hover:bg-surface-container-low hover:text-on-surface"><span className="material-symbols-outlined text-[19px]">close</span></button>
+        </header>
+
+        <main className="flex-1 space-y-5 overflow-y-auto bg-surface-container-low/60 p-4 sm:p-6">
+          <section aria-label="Chỉ số kinh doanh" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <MetricCard label="Doanh thu" value={currency(totalRevenue)} icon="payments" tone="primary" />
+            <MetricCard label="Lợi nhuận thực" value={currency(realProfit)} icon="account_balance_wallet" tone={realProfit < 0 ? 'negative' : 'success'} />
+            <MetricCard label="Biên lợi nhuận" value={percent(profitMargin)} icon="monitoring" tone={profitMargin < 0 ? 'negative' : 'success'} />
+            <MetricCard label="Giá trị TB / đơn" value={currency(averageOrderValue)} icon="receipt_long" tone="neutral" />
+          </section>
+
+          <section className="rounded-2xl border border-outline-variant/70 bg-white p-4 shadow-[0_2px_10px_rgba(44,24,16,.035)] sm:p-5">
+            <header className="mb-4 flex items-end justify-between gap-3">
+              <div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-secondary">Đơn hàng</p><h3 className="mt-1 text-[17px] font-bold tracking-[-.025em] text-on-surface">Tình hình xử lý</h3></div>
+              <span className="text-xs font-medium text-on-surface-variant">{count(totalOrders)} đơn trong kỳ</span>
+            </header>
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <OrderMetric label="Hoàn tất" value={completedOrders} tone="success" />
+              <OrderMetric label="Đã huỷ" value={cancelledOrders} tone="neutral" />
+              <OrderMetric label="Hoàn hàng" value={returnedOrders} tone="warning" />
+              <OrderMetric label="Giao bù" value={replacementOrders} tone="primary" />
+              <OrderMetric label="Seeding" value={seedingOrders} tone="neutral" />
+            </dl>
+          </section>
+
+          <section className="rounded-2xl border border-outline-variant/70 bg-white p-4 shadow-[0_2px_10px_rgba(44,24,16,.035)] sm:p-5">
+            <header className="mb-4 flex items-end justify-between gap-3">
+              <div><p className="text-[10px] font-bold uppercase tracking-[.12em] text-secondary">Chi phí</p><h3 className="mt-1 text-[17px] font-bold tracking-[-.025em] text-on-surface">Cơ cấu chi phí chính</h3></div>
+              <strong className="text-[14px] font-extrabold tabular-nums text-on-surface">{currency(totalCosts)}</strong>
+            </header>
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              {costs.map(item => <div key={item.label} className="flex items-center justify-between gap-3 border-b border-outline-variant/40 py-3 last:border-0 sm:nth-last-2:border-0">
+                <span className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-on-surface-variant"><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: item.color }} />{item.label}</span>
+                <strong className="shrink-0 text-[12px] font-bold tabular-nums text-on-surface">{currency(item.amount)}</strong>
+              </div>)}
+            </div>
+            <p className="mt-3 border-t border-outline-variant/50 pt-3 text-[10px] leading-relaxed text-on-surface-variant">Lợi nhuận thực được tính từ doanh thu sau khi trừ giá vốn, quảng cáo, vận chuyển, hoàn hàng, giao bù và Affiliate.</p>
+          </section>
+        </main>
+      </section>
     </div>
   );
+}
+
+function MetricCard({ label, value, icon, tone }) {
+  const tones = {
+    primary: 'bg-primary-container text-primary',
+    success: 'bg-emerald-50 text-emerald-700',
+    negative: 'bg-rose-50 text-rose-700',
+    neutral: 'bg-surface-container-low text-on-surface-variant',
+  };
+  return (
+    <article className="rounded-2xl border border-outline-variant/70 bg-white p-3.5 shadow-[0_2px_10px_rgba(44,24,16,.035)] sm:p-4">
+      <header className="flex items-center gap-2"><span className={'grid h-8 w-8 shrink-0 place-items-center rounded-lg ' + tones[tone]}><span className="material-symbols-outlined text-[17px]">{icon}</span></span><h3 className="text-[11px] font-semibold text-on-surface-variant">{label}</h3></header>
+      <strong className="mt-3 block truncate text-[16px] font-extrabold tracking-[-.02em] text-on-surface sm:text-[18px]">{value}</strong>
+    </article>
+  );
+}
+
+function OrderMetric({ label, value, tone }) {
+  const colors = {
+    success: 'text-emerald-700 bg-emerald-50',
+    warning: 'text-amber-700 bg-amber-50',
+    primary: 'text-primary bg-primary-container',
+    neutral: 'text-on-surface-variant bg-surface-container-low',
+  };
+  return <div className="rounded-xl border border-outline-variant/40 p-3"><dt className="text-[10px] font-semibold text-on-surface-variant">{label}</dt><dd className={'mt-1 inline-flex rounded-lg px-2 py-1 text-[15px] font-extrabold tabular-nums ' + colors[tone]}>{count(value)}</dd></div>;
 }

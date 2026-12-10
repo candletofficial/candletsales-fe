@@ -22,6 +22,7 @@ function ImportModal({ materials, user, onClose, onSave, initialMaterialId, edit
         : []
   );
   const [note, setNote] = useState(editTicket?.note || '');
+  const [settlementMode, setSettlementMode] = useState(editTicket?.settlement_mode || 'advance');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -82,6 +83,7 @@ function ImportModal({ materials, user, onClose, onSave, initialMaterialId, edit
           total_price: Number(i.total_price)
         })),
         total_amount: totalAmount,
+        settlement_mode: settlementMode,
         note,
         imported_by: user?.name || 'Admin'
       };
@@ -115,6 +117,23 @@ function ImportModal({ materials, user, onClose, onSave, initialMaterialId, edit
             <label className="block text-[13px] font-bold text-on-surface-variant mb-2">Ghi chú phiếu nhập</label>
             <input value={note} onChange={e => setNote(e.target.value)} placeholder="Nhập ghi chú (nếu có)"
               className="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-[15px] focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
+          </div>
+
+          <div className="mb-4">
+            <label className="block text-[13px] font-bold text-on-surface-variant mb-2">Chế độ thanh toán</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {[
+                ['advance', 'Ứng trước', 'Tạo phiếu, chưa trừ quỹ'],
+                ['settle_now', 'Tất toán', 'Tự động trừ quỹ ngay'],
+                ['draft_settlement', 'Bản nháp tất toán', 'Niêm phong tiền tạm thời'],
+              ].map(([value, label, description]) => (
+                <label key={value} className={`cursor-pointer rounded-lg border p-3 ${settlementMode === value ? 'border-primary bg-primary-container' : 'border-outline-variant bg-white'}`}>
+                  <input type="radio" name="settlement_mode" value={value} checked={settlementMode === value} onChange={() => setSettlementMode(value)} className="mr-2 accent-primary" />
+                  <span className="text-[13px] font-bold text-on-surface">{label}</span>
+                  <span className="block text-[11px] text-on-surface-variant mt-1 ml-5">{description}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="flex justify-between items-center mb-3 mt-6">
@@ -505,6 +524,8 @@ export default function ImportManagement() {
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [requiredDepositAmount, setRequiredDepositAmount] = useState(0);
   const [pendingSettleTicket, setPendingSettleTicket] = useState(null);
+  const [activateTicket, setActivateTicket] = useState(null);
+  const [activateAmount, setActivateAmount] = useState('');
   const [alertInfo, setAlertInfo] = useState(null);
   const [selectedTickets, setSelectedTickets] = useState([]);
 
@@ -587,6 +608,27 @@ export default function ImportManagement() {
       } else {
         showToast(err.response?.data?.message || 'Lỗi khi tất toán', 'error');
       }
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const executeActivateSettlement = async () => {
+    if (!activateTicket) return;
+    const amount = Number(activateAmount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      showToast('Số tiền tất toán không hợp lệ', 'error');
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await importService.activateImportSettlement(activateTicket._id, { exact_amount: amount });
+      showToast('Đã kích hoạt và tất toán phiếu nhập');
+      setActivateTicket(null);
+      setActivateAmount('');
+      fetchData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Lỗi khi kích hoạt tất toán', 'error');
     } finally {
       setActionLoading(false);
     }
@@ -739,7 +781,7 @@ export default function ImportManagement() {
       )}
 
       {showDepositModal && (
-        <DepositModal 
+        <DepositModal
           requiredAmount={requiredDepositAmount} 
           onClose={() => setShowDepositModal(false)} 
           onSuccess={handleDepositSuccess} 
@@ -749,6 +791,21 @@ export default function ImportManagement() {
       {modalOpen && <ImportModal materials={materials} user={user} onClose={() => { setModalOpen(false); setInitialMaterialId(null); setEditTicket(null); }} onSave={() => { setModalOpen(false); setInitialMaterialId(null); setEditTicket(null); showToast(editTicket ? 'Đã cập nhật phiếu nhập' : 'Đã tạo phiếu nhập thành công'); fetchData(); window.dispatchEvent(new CustomEvent('materialsChanged')); }} initialMaterialId={initialMaterialId} editTicket={editTicket} />}
       {detailsTicket && <TicketDetailsModal ticket={detailsTicket} onClose={() => setDetailsTicket(null)} />}
       {statsModalOpen && <EmployeeStatsModal employeeStats={employeeStats} onClose={() => setStatsModalOpen(false)} />}
+
+      {activateTicket && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[80] p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[420px] p-6">
+            <h3 className="text-[18px] font-bold text-on-surface mb-2">Kích hoạt bản nháp tất toán</h3>
+            <p className="text-[13px] text-on-surface-variant mb-4">Nhập số tiền chính xác để giải phóng khoản niêm phong và tự động tất toán phiếu {activateTicket.code || ''}.</p>
+            <label className="block text-[12px] font-bold text-on-surface-variant mb-1">Số tiền chính xác (VNĐ)</label>
+            <input type="number" min="0" value={activateAmount} onChange={e => setActivateAmount(e.target.value)} className="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-lg font-bold focus:outline-none focus:border-primary" />
+            <div className="flex gap-3 mt-5">
+              <button onClick={() => setActivateTicket(null)} className="flex-1 py-2.5 rounded-lg border border-outline-variant font-semibold">Hủy</button>
+              <button onClick={executeActivateSettlement} disabled={actionLoading} className="flex-1 py-2.5 rounded-lg bg-primary text-white font-semibold disabled:opacity-50">{actionLoading ? 'Đang xử lý...' : 'Kích hoạt & tất toán'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmAction?.type === 'complete' && (
         <ConfirmModal
@@ -977,14 +1034,19 @@ export default function ImportManagement() {
                       </span>
                     </td>
                     <td className="px-lg py-md">
-                      <span className={`inline-block px-2.5 py-1 rounded-md text-[12px] font-bold ${(ticket.payment_status || 'unsettled') === 'settled' ? 'bg-[#d1fae5] text-[#059669]' : 'bg-[#fee2e2] text-[#dc2626]'}`}>
-                        {(ticket.payment_status || 'unsettled') === 'settled' ? 'Đã tất toán' : 'Chưa tất toán'}
+                      <span className={`inline-block px-2.5 py-1 rounded-md text-[12px] font-bold ${ticket.payment_status === 'settled' ? 'bg-[#d1fae5] text-[#059669]' : ticket.payment_status === 'reserved' ? 'bg-amber-100 text-amber-700' : 'bg-[#fee2e2] text-[#dc2626]'}`}>
+                        {ticket.payment_status === 'settled' ? 'Đã tất toán' : ticket.payment_status === 'reserved' ? 'Đã niêm phong' : 'Chưa tất toán'}
                       </span>
                     </td>
                     <td className="px-lg py-md text-[14px] font-bold text-primary text-right">{formatPrice(ticket.total_amount)}</td>
                     <td className="px-lg py-md text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {(ticket.payment_status || 'unsettled') === 'unsettled' && (
+                        {ticket.payment_status === 'reserved' && (
+                          <button disabled={actionLoading} onClick={(e) => { e.stopPropagation(); setActivateTicket(ticket); setActivateAmount(String(ticket.reserved_amount || ticket.total_amount || 0)); }} className="p-1.5 text-amber-600 hover:bg-amber-50 rounded transition-colors disabled:opacity-50" title="Kích hoạt và tất toán">
+                            <span className="material-symbols-outlined text-[18px]">lock_open</span>
+                          </button>
+                        )}
+                        {ticket.payment_status === 'unsettled' && (
                           <button disabled={actionLoading} onClick={(e) => {
                             e.stopPropagation();
                             if (ticket.imported_by && user?.name && ticket.imported_by !== user.name && ticket.imported_by !== 'Admin') {
@@ -1002,7 +1064,7 @@ export default function ImportManagement() {
                         )}
                         {ticket.status === 'pending' && (
                           <>
-                            <button disabled={actionLoading} onClick={(e) => { e.stopPropagation(); setConfirmAction({ type: 'complete', ticket }); }} className="p-1.5 text-primary hover:bg-primary-container rounded transition-colors disabled:opacity-50" title="Xác nhận đẩy hàng">
+                            <button disabled={actionLoading} onClick={(e) => { e.stopPropagation(); setConfirmAction({ type: 'complete', ticket }); }} className={`p-1.5 text-primary hover:bg-primary-container rounded transition-colors disabled:opacity-50 ${ticket.payment_status === 'reserved' && ticket.settlement_mode === 'draft_settlement' ? 'hidden' : ''}`} title="Xác nhận đẩy hàng">
                               <span className="material-symbols-outlined text-[18px]">check_circle</span>
                             </button>
                             <button disabled={actionLoading} onClick={(e) => { e.stopPropagation(); setConfirmAction({ type: 'delete', ticket }); }} className="p-1.5 text-error hover:bg-error-container rounded transition-colors disabled:opacity-50" title="Xóa">
@@ -1013,7 +1075,7 @@ export default function ImportManagement() {
                       </div>
                     </td>
                     <td className="px-md py-md text-center" onClick={(e) => e.stopPropagation()}>
-                      {(ticket.payment_status || 'unsettled') === 'unsettled' && ticket.imported_by === user?.name && (
+                      {ticket.payment_status === 'unsettled' && ticket.imported_by === user?.name && (
                         <input 
                           type="checkbox" 
                           className="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary cursor-pointer"

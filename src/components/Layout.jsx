@@ -3,7 +3,7 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import SmartAlerts from './SmartAlerts';
 
-export default function Layout({ children }) {
+export default function Layout({ children, headerContent, headerBrand }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function Layout({ children }) {
       )}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="main-wrapper">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
+        <Header onMenuClick={() => setSidebarOpen(true)} centerContent={headerContent} brandContent={headerBrand} />
         <main className="main-content">{children}</main>
       </div>
       

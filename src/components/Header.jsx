@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { materialService } from '../services/materialService';
 import { importService } from '../services/importService';
 
-export default function Header({ onMenuClick }) {
+export default function Header({ onMenuClick, centerContent, brandContent }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -13,6 +13,12 @@ export default function Header({ onMenuClick }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [lowStockMaterials, setLowStockMaterials] = useState([]);
   const [localSearch, setLocalSearch] = useState(searchParams.get('q') || '');
+  const [showHeaderSearch, setShowHeaderSearch] = useState(false);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    if (showHeaderSearch) searchInputRef.current?.focus();
+  }, [showHeaderSearch]);
 
   useEffect(() => {
     setLocalSearch(searchParams.get('q') || '');
@@ -86,31 +92,34 @@ export default function Header({ onMenuClick }) {
   const displayName = user?.name || 'Admin';
 
   return (
-    <header className="bg-white border-b border-outline-variant/30 px-4 lg:px-[60px] py-3 flex items-center justify-between sticky top-0 z-30 gap-2 sm:gap-4">
+    <header className={`${centerContent ? 'bg-surface-container-lowest border-outline-variant/50 px-3 lg:px-4' : 'bg-white border-outline-variant/30 px-4 lg:px-[60px]'} border-b py-3 flex items-center justify-between sticky top-0 z-30 gap-2 sm:gap-4`}>
+      {brandContent && <div className="hidden shrink-0 items-center justify-start sm:flex">{brandContent}</div>}
       {/* Left */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 sm:min-w-[200px]">
+      <div className={`flex items-center gap-2 sm:gap-3 min-w-0 ${centerContent ? 'sm:min-w-0' : 'sm:min-w-[200px]'}`}>
         <button onClick={onMenuClick} className="lg:hidden p-2 text-on-surface-variant hover:bg-surface-container rounded-full flex items-center justify-center -ml-2">
           <span className="material-symbols-outlined text-[24px]">menu</span>
         </button>
-        <h1 className="text-[18px] font-bold text-on-primary-container hidden sm:block">Quản lý Kho & Bán hàng</h1>
+        {!centerContent && <h1 className="text-[18px] font-bold text-on-primary-container hidden sm:block">Quản lý Kho & Bán hàng</h1>}
       </div>
 
       {/* Middle - Search */}
-      <div className="flex-1 max-w-[600px] px-2 sm:px-8">
-        <div className="relative">
+      <div className={`flex-1 px-2 ${centerContent ? (brandContent ? 'max-w-[720px] sm:px-4' : 'max-w-none sm:px-2') : 'max-w-[600px] sm:px-8'}`}>
+        {centerContent && !showHeaderSearch ? centerContent : <div className={`relative mx-auto ${centerContent && !brandContent ? 'max-w-none' : 'max-w-[600px]'}`}>
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant">search</span>
-          <input 
+          <input
+            ref={searchInputRef}
             type="text" 
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder={placeholder} 
-            className="w-full bg-[#f8f9fa] border border-[#e5e7eb] rounded-lg pl-10 pr-4 py-2 text-[13px] text-on-surface focus:outline-none focus:border-primary focus:bg-white transition-all"
+            className={`w-full ${centerContent ? 'bg-surface-container-low border border-outline-variant/60 rounded-xl py-2.5 focus:bg-surface-container-lowest' : 'bg-[#f8f9fa] border border-[#e5e7eb] rounded-lg py-2 focus:bg-white'} pl-10 pr-4 text-[13px] text-on-surface focus:outline-none focus:border-primary transition-all`}
           />
-        </div>
+        </div>}
       </div>
 
       {/* Right */}
       <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+        {centerContent && <button type="button" aria-label={showHeaderSearch ? 'Đóng tìm kiếm' : 'Tìm kiếm'} onClick={() => setShowHeaderSearch(value => !value)} className={`flex h-9 w-9 items-center justify-center rounded-full transition ${showHeaderSearch ? 'bg-primary-container text-primary' : 'text-on-surface-variant hover:bg-surface-container'}`}><span className="material-symbols-outlined text-[20px]">{showHeaderSearch ? 'close' : 'search'}</span></button>}
         <div className="relative">
           <button 
             onClick={() => setShowNotifications(!showNotifications)}

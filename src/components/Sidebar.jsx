@@ -1,6 +1,13 @@
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useAuth } from '../hooks/useAuth';
+import { adminService } from '../services/adminService';
+import {
+  BookOpen, Box, Calculator, ChartNoAxesCombined, ChevronUp, ClipboardCheck,
+  Droplet, FlaskConical, LayoutDashboard, MessageCircle, Package, PanelsTopLeft, ReceiptText,
+  Search, Settings2, ShoppingBag, Star, Store, Tag, Truck, UsersRound, Video, Wallet, X,
+} from 'lucide-react';
+import { notifyQuickAccessChanged } from '../utils/quickAccess';
 
 const NAV_ITEMS = [
   {
@@ -210,33 +217,70 @@ const NAV_ITEMS = [
     ),
     label: 'Quản lý tài khoản',
   },
+  {
+    to: '/admin/settings',
+    icon: <span className="material-symbols-outlined text-[19px]">settings</span>,
+    label: 'Cài đặt',
+  },
 ];
 
-const QUICK_ACCESS_KEY = 'candlet-admin-quick-access';
 const NAV_SCROLL_KEY = 'candlet-admin-nav-scroll';
-const NAV_LINKS = NAV_ITEMS.flatMap((item) => item.isGroup ? item.children : item.to ? [item] : []);
-
-const readQuickAccess = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(QUICK_ACCESS_KEY) || '[]');
-    return Array.isArray(saved) ? saved.filter((path) => NAV_LINKS.some((item) => item.to === path)).slice(0, 8) : [];
-  } catch { return []; }
+const ICONS = {
+  dashboard: LayoutDashboard, package: Package, droplet: Droplet, truck: Truck,
+  checklist: ClipboardCheck, box: Box, flask: FlaskConical, store: Store,
+  receipt: ReceiptText, message: MessageCircle, wallet: Wallet, chart: ChartNoAxesCombined,
+  tag: Tag, book: BookOpen, layout: PanelsTopLeft, users: UsersRound, settings: Settings2,
+  bag: ShoppingBag, video: Video, calculator: Calculator,
+};
+const NAV_ICON_BY_PATH = {
+  '/admin/dashboard': 'dashboard', '/admin/materials': 'package', '/admin/essential-oils': 'droplet',
+  '/admin/imports': 'truck', '/admin/inventory-checks': 'checklist', '/admin/products': 'box',
+  '/admin/custom-products': 'flask', '/admin/pos': 'store', '/admin/orders': 'receipt',
+  '/admin/messenger-bot': 'message', '/admin/fund': 'wallet', '/admin/expenses': 'receipt',
+  '/admin/ad-costs': 'chart', '/admin/coupons': 'tag', '/admin/posts': 'book',
+  '/admin/custom-page': 'layout', '/admin/tools/label-mockup': 'box', '/admin/users': 'users',
+  '/admin/settings': 'settings', '/admin/tools/shopee': 'bag', '/admin/tools/tiktok': 'video',
 };
 
+function SidebarIcon({ name, className = '', active = false }) {
+  const Icon = ICONS[name] || PanelsTopLeft;
+  return <Icon aria-hidden="true" className={`sidebar-lucide-icon h-[17px] w-[17px] shrink-0 transition-transform duration-150 ${active ? 'scale-[1.04]' : ''} ${className}`} strokeWidth={active ? 2.1 : 1.8} fill="none" />;
+}
+
 export default function Sidebar({ isOpen, onClose }) {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [openGroups, setOpenGroups] = useState(() => {
     // Auto-open if on a tool page
     return location.pathname.startsWith('/admin/tools') ? { 'Công cụ tính': true } : {};
   });
-  const [quickAccess, setQuickAccess] = useState(readQuickAccess);
-  const [contextMenu, setContextMenu] = useState(null);
+  const [collapsedSections, setCollapsedSections] = useState({});
   const [navSearch, setNavSearch] = useState('');
+  const [sidebarContextMenu, setSidebarContextMenu] = useState(null);
   const navRef = useRef(null);
+  const searchInputRef = useRef(null);
 
-  useEffect(() => { localStorage.setItem(QUICK_ACCESS_KEY, JSON.stringify(quickAccess)); }, [quickAccess]);
+  useEffect(() => {
+    const focusSearch = (event) => {
+      if (event.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
+  useEffect(() => {
+    const closeMenu = () => setSidebarContextMenu(null);
+    const closeOnEscape = event => { if (event.key === 'Escape') closeMenu(); };
+    window.addEventListener('click', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('click', closeMenu);
+      window.removeEventListener('scroll', closeMenu, true);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
   useLayoutEffect(() => {
     const savedPosition = Number(sessionStorage.getItem(NAV_SCROLL_KEY) || 0);
     const frame = window.requestAnimationFrame(() => {
@@ -244,37 +288,31 @@ export default function Sidebar({ isOpen, onClose }) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, []);
-  useEffect(() => {
-    if (!contextMenu) return undefined;
-    const close = () => setContextMenu(null);
-    const onKeyDown = (event) => { if (event.key === 'Escape') close(); };
-    document.addEventListener('click', close);
-    document.addEventListener('contextmenu', close);
-    document.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
-    return () => {
-      document.removeEventListener('click', close);
-      document.removeEventListener('contextmenu', close);
-      document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
-    };
-  }, [contextMenu]);
-
   const toggleGroup = (label) => setOpenGroups(g => ({ ...g, [label]: !g[label] }));
-
-  const handleLogout = () => {
-    logout();
-    navigate('/admin/login');
+  const showQuickAccessMenu = (event, item) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSidebarContextMenu({ x: event.clientX, y: event.clientY, item: { key: item.to, label: item.label, to: item.to, iconKey: NAV_ICON_BY_PATH[item.to] || 'layout' } });
+  };
+  const addSidebarQuickAccess = async () => {
+    if (!sidebarContextMenu) return;
+    try {
+      const response = await adminService.getQuickAccess();
+      const current = Array.isArray(response.data?.data) ? response.data.data : [];
+      if (!current.some(entry => entry.key === sidebarContextMenu.item.key)) {
+        const updated = [...current, sidebarContextMenu.item];
+        const saved = await adminService.updateQuickAccess(updated);
+        notifyQuickAccessChanged(Array.isArray(saved.data?.data) ? saved.data.data : updated);
+      }
+    } catch (error) {
+      console.error('Không thể thêm shortcut quick access:', error);
+    }
+    setSidebarContextMenu(null);
   };
 
-  const displayName = user?.name || 'Quản trị viên';
-  const initials = displayName.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join('').toUpperCase();
-  const linkClass = (isActive) => `group relative mx-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-all duration-200 ${isActive
-    ? 'bg-primary text-white shadow-[0_8px_20px_color-mix(in_srgb,var(--color-primary)_22%,transparent)]'
-    : 'text-on-surface-variant hover:translate-x-0.5 hover:bg-white hover:text-on-surface hover:shadow-sm'}`;
-  const quickItems = quickAccess.map((path) => NAV_LINKS.find((item) => item.to === path)).filter(Boolean);
+  const linkClass = (isActive) => `group relative mx-0 flex min-h-[36px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-[13px] transition-colors duration-150 ${isActive
+    ? 'border-[#e1e3e7] bg-white font-semibold text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,.06)]'
+    : 'font-medium text-[#52525b] hover:bg-black/[.035] hover:text-[#18181b]'}`;
   const normalizedSearch = navSearch.trim().toLocaleLowerCase('vi');
   const visibleNavItems = normalizedSearch
     ? NAV_ITEMS.flatMap((item) => {
@@ -286,56 +324,52 @@ export default function Sidebar({ isOpen, onClose }) {
         }
         return item.label.toLocaleLowerCase('vi').includes(normalizedSearch) ? [item] : [];
       })
-    : NAV_ITEMS;
-  const openContextMenu = (event, item) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const menuWidth = 230; const menuHeight = 104;
-    setContextMenu({ item, x: Math.min(event.clientX, window.innerWidth - menuWidth - 10), y: Math.min(event.clientY, window.innerHeight - menuHeight - 10) });
-  };
-  const toggleQuickAccess = (item) => {
-    setQuickAccess((current) => current.includes(item.to) ? current.filter((path) => path !== item.to) : [...current, item.to].slice(-8));
-    setContextMenu(null);
-  };
-
+    : (() => {
+        let sectionCollapsed = false;
+        return NAV_ITEMS.filter((item) => {
+          if (item.isSection) {
+            sectionCollapsed = Boolean(collapsedSections[item.label]);
+            return true;
+          }
+          return !sectionCollapsed;
+        });
+      })();
+  const navIcon = (item, active = false) => <SidebarIcon name={item.isGroup ? 'calculator' : NAV_ICON_BY_PATH[item.to]} active={active} />;
   return (
-    <aside aria-label="Điều hướng quản trị" className={`sidebar z-40 overflow-hidden border-r border-outline-variant bg-surface-container-low shadow-[10px_0_35px_rgba(40,30,25,.05)] ${isOpen ? 'open' : ''}`}>
-      <div className="relative flex h-[78px] shrink-0 items-center border-b border-outline-variant bg-gradient-to-r from-white via-white to-primary-container/45 px-4.5">
-        <div className="absolute -left-8 -top-10 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
-        <div className="relative flex min-w-0 items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-primary/10 bg-white shadow-sm"><img src="/logo.png" alt="CandletShop" className="h-8 w-8 object-contain" /></div>
-          <div className="min-w-0"><p className="truncate text-[15px] font-black tracking-tight text-on-surface">Candlet Admin</p><p className="mt-0.5 text-[9px] font-bold uppercase tracking-[.15em] text-secondary">Vận hành cửa hàng</p></div>
-        </div>
-        <button type="button" onClick={onClose} className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-xl text-on-surface-variant transition hover:bg-primary-container hover:text-primary lg:hidden" aria-label="Đóng thanh điều hướng"><span className="material-symbols-outlined text-[20px]">close</span></button>
-      </div>
-
-      <div className="shrink-0 px-3 pb-1 pt-3">
+    <aside aria-label="Điều hướng quản trị" className={`sidebar z-40 overflow-hidden border-r border-[#e7e9ec] bg-[#f6f6f7] ${isOpen ? 'open' : ''}`}>
+      <div className="shrink-0 px-3 pb-2 pt-3">
+        <div className="mb-3 flex h-10 items-center justify-center px-1"><img src="/brand-wordmark-transparent.png" alt="Candlet Shop" className="h-9 w-[142px] object-contain object-center" /></div>
+        <div className="mb-2 flex justify-end lg:hidden"><button type="button" onClick={onClose} className="grid h-7 w-7 place-items-center rounded-lg text-on-surface-variant transition hover:bg-white hover:text-primary" aria-label="Đóng thanh điều hướng"><X className="h-4 w-4" strokeWidth={1.8} /></button></div>
         <label className="group relative block">
-          <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant transition group-focus-within:text-primary">search</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-[#737b85] transition group-focus-within:text-primary" strokeWidth={1.8} />
           <input
+            ref={searchInputRef}
             type="search"
             value={navSearch}
             onChange={(event) => setNavSearch(event.target.value)}
-            placeholder="Tìm chức năng..."
-            className="h-10 w-full rounded-xl border border-outline-variant bg-white/80 pl-10 pr-9 text-xs font-semibold text-on-surface outline-none transition placeholder:text-on-surface-variant/65 focus:border-primary/40 focus:bg-white focus:ring-4 focus:ring-primary/5"
+            placeholder="Search"
+            className="h-9 w-full rounded-lg border border-[#e6e6ea] bg-[#efeff2] pl-9 pr-9 text-[13px] font-normal text-[#18181b] outline-none transition placeholder:text-[#71717a] focus:border-[#d4d4d8] focus:bg-white focus:shadow-sm"
           />
-          {navSearch && <button type="button" onClick={() => setNavSearch('')} className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-lg text-on-surface-variant hover:bg-primary-container hover:text-primary" aria-label="Xóa tìm kiếm"><span className="material-symbols-outlined text-[15px]">close</span></button>}
+          {navSearch ? <button type="button" onClick={() => setNavSearch('')} className="absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md text-[#7d858f] hover:bg-white hover:text-primary" aria-label="Xóa tìm kiếm"><X className="h-3.5 w-3.5" strokeWidth={1.8} /></button> : <kbd className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-[5px] border border-[#e2e2e7] bg-white text-[11px] font-medium text-[#71717a] shadow-[0_1px_0_rgba(0,0,0,.03)]">/</kbd>}
         </label>
       </div>
 
       <nav
         ref={navRef}
         onScroll={(event) => sessionStorage.setItem(NAV_SCROLL_KEY, String(event.currentTarget.scrollTop))}
-        className="sidebar-nav overflow-y-auto overflow-x-hidden py-2 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-primary/20"
+        className="sidebar-nav overflow-y-auto overflow-x-hidden py-1 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd0d6]"
       >
-        {!normalizedSearch && quickItems.length > 0 && <div className="mx-1 mb-2 rounded-2xl border border-outline-variant bg-white/80 py-2 shadow-[0_4px_16px_rgba(70,45,38,.04)]"><div className="flex items-center justify-between px-3 pb-1.5"><p className="text-[9px] font-black uppercase tracking-[.18em] text-secondary">Truy cập nhanh</p><span className="material-symbols-outlined text-[15px] text-tertiary">star</span></div><div className="space-y-0.5">{quickItems.map((item) => <NavLink key={`quick-${item.to}`} to={item.to} onClick={onClose} onContextMenu={(event) => openContextMenu(event, item)} className={({ isActive }) => `group mx-2 flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[12px] font-bold transition ${isActive ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-primary-container hover:text-primary'}`}><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary-container text-primary [&_.material-symbols-outlined]:text-[17px] [&_svg]:h-[17px] [&_svg]:w-[17px]">{item.icon}</span><span className="truncate">{item.label}</span><span className="material-symbols-outlined ml-auto text-[14px] opacity-0 transition group-hover:opacity-60">more_horiz</span></NavLink>)}</div></div>}
         {normalizedSearch && visibleNavItems.length === 0 && <div className="mx-2 mt-4 rounded-2xl border border-dashed border-outline-variant bg-white/60 px-4 py-7 text-center"><span className="material-symbols-outlined text-2xl text-on-surface-variant/50">search_off</span><p className="mt-2 text-xs font-bold text-on-surface">Không tìm thấy chức năng</p><p className="mt-1 text-[10px] text-on-surface-variant">Thử tìm bằng từ khóa khác</p></div>}
         {visibleNavItems.map((item, idx) => {
           if (item.isSection) {
+            const isCollapsed = !normalizedSearch && Boolean(collapsedSections[item.label]);
             return (
-              <div key={`sec-${idx}`} className="flex items-center gap-2 px-4 pb-1.5 pt-4 first:pt-1">
-                <p className="shrink-0 text-[9px] font-black uppercase tracking-[.18em] text-on-surface-variant/75">{item.label}</p><span className="h-px flex-1 bg-gradient-to-r from-outline-variant to-transparent" />
-              </div>
+              <button key={`sec-${idx}`} type="button" aria-expanded={!isCollapsed} onClick={() => setCollapsedSections((current) => ({ ...current, [item.label]: !current[item.label] }))} className="group/section flex w-full items-center justify-between rounded-md px-2 pb-1 pt-3.5 text-left transition-colors hover:bg-black/[.025] first:pt-1">
+                <span className="flex min-w-0 items-center gap-[7px]">
+                  <ChevronUp aria-hidden="true" className={`h-3 w-3 shrink-0 text-[#9ca3af] transition-transform ${isCollapsed ? 'rotate-180' : ''}`} strokeWidth={1.8} />
+                  <span className="truncate text-[10px] font-medium uppercase tracking-[.055em] text-[#8e8e98]">{item.label}</span>
+                </span>
+              </button>
             );
           }
           if (item.isGroup) {
@@ -345,12 +379,11 @@ export default function Sidebar({ isOpen, onClose }) {
               <div key={item.label}>
                 <button
                   onClick={() => toggleGroup(item.label)}
-                  className={`${linkClass(isChildActive)} w-[calc(100%_-_1rem)] text-left`}
+                  className={`${linkClass(isChildActive)} ${isChildActive ? 'sidebar-link-active' : ''} w-[calc(100%_-_0.5rem)] text-left`}
                 >
-                  {isChildActive && <span className="absolute -left-2 h-6 w-1 rounded-r-full bg-white/80" />}
-                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition ${isChildActive ? 'bg-white/15 text-white' : 'bg-white text-on-surface-variant shadow-[0_2px_8px_rgba(50,35,30,.06)] group-hover:text-primary'}`}>{item.icon}</span>
+                  <span className={`flex h-[17px] w-[17px] shrink-0 items-center justify-center transition ${isChildActive ? 'text-primary' : 'text-[#6b6b75] group-hover:text-[#18181b]'}`}>{navIcon(item, isChildActive)}</span>
                   <span className="flex-1">{item.label}</span>
-                  <span className={`material-symbols-outlined text-[17px] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>expand_more</span>
+                  <ChevronUp aria-hidden="true" className={`h-3 w-3 text-[#9ca3af] transition-transform ${isOpen ? '' : 'rotate-180'}`} strokeWidth={1.8} />
                 </button>
                 <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
                   <div className="min-h-0 overflow-hidden"><div className="mb-1 ml-7 mt-1 space-y-1 border-l border-outline-variant pl-2">
@@ -359,17 +392,17 @@ export default function Sidebar({ isOpen, onClose }) {
                         key={child.to}
                         to={child.to}
                         onClick={onClose}
-                        onContextMenu={(event) => openContextMenu(event, child)}
+                        onContextMenu={event => showQuickAccessMenu(event, child)}
                         className={({ isActive }) =>
-                          `flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold transition-all ${
+                          `flex items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-[13px] font-normal transition-all ${
                             isActive
-                              ? 'bg-white text-primary shadow-sm'
-                              : 'text-[#756660] hover:bg-white hover:text-on-surface'
+                            ? 'sidebar-link-active font-semibold'
+                              : 'text-on-surface-variant hover:bg-white/75 hover:text-on-surface'
                           }`
                         }
                       >
-                        {child.icon}
-                        <span className="flex-1">{child.label}</span>
+                        <span className={`flex h-[17px] w-[17px] shrink-0 items-center justify-center ${location.pathname === child.to ? 'text-primary' : 'text-[#6b6b75]'}`}>{navIcon(child, location.pathname === child.to)}</span>
+                        <span className="min-w-0 flex-1 truncate">{child.label}</span>
                         {child.comingSoon && (
                           <span className="text-[10px] font-bold bg-[#fef3c7] text-[#d97706] px-1.5 py-0.5 rounded-full">Soon</span>
                         )}
@@ -385,20 +418,19 @@ export default function Sidebar({ isOpen, onClose }) {
               key={item.to}
               to={item.to}
               onClick={onClose}
-              onContextMenu={(event) => openContextMenu(event, item)}
-              className={({ isActive }) => linkClass(isActive)}
+              onContextMenu={event => showQuickAccessMenu(event, item)}
+              className={({ isActive }) => `${linkClass(isActive)} ${isActive ? 'sidebar-link-active' : ''}`}
             >
-              {({ isActive }) => <><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl transition ${isActive ? 'bg-white/15 text-white' : 'bg-white text-on-surface-variant shadow-[0_2px_8px_rgba(50,35,30,.06)] group-hover:text-primary'}`}>{item.icon}</span><span className="truncate">{item.label}</span>{isActive && <span className="ml-auto material-symbols-outlined text-[17px] text-white/80">arrow_forward</span>}</>}
+              {({ isActive }) => <><span className={`flex h-[17px] w-[17px] shrink-0 items-center justify-center transition ${isActive ? 'text-primary' : 'text-[#6b6b75] group-hover:text-[#18181b]'}`}>{navIcon(item, isActive)}</span><span className="truncate">{item.label}</span></>}
             </NavLink>
           );
         })}
       </nav>
 
-      <div className="sidebar-footer shrink-0 border-t border-outline-variant bg-white/95 p-3 backdrop-blur">
-        <div className="mb-2 flex items-center gap-3 rounded-2xl border border-outline-variant bg-surface-container-low p-2.5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-xs font-black text-white shadow-sm">{initials || 'AD'}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-on-surface">{displayName}</span><span className="mt-0.5 block text-[9px] font-semibold text-on-surface-variant">{user?.isDefaultAdmin ? 'Quản trị viên chính' : 'Quản trị viên'}</span></span><span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500"><span className="absolute inset-0 animate-ping rounded-full bg-emerald-400 opacity-40" /></span></div>
-        <div className="grid grid-cols-2 gap-2"><NavLink to="/admin/settings" onClick={onClose} className={({ isActive }) => `flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[11px] font-bold transition ${isActive ? 'border-primary/15 bg-primary-container text-primary' : 'border-outline-variant bg-white text-on-surface-variant hover:border-primary/20 hover:bg-primary-container hover:text-primary'}`}><span className="material-symbols-outlined text-[17px]">settings</span>Cài đặt</NavLink><button onClick={handleLogout} className="flex items-center justify-center gap-2 rounded-xl border border-outline-variant bg-white px-2 py-2.5 text-[11px] font-bold text-on-surface-variant transition hover:border-red-100 hover:bg-red-50 hover:text-red-700"><span className="material-symbols-outlined text-[17px]">logout</span>Đăng xuất</button></div>
-      </div>
-      {contextMenu && <div role="menu" className="fixed z-[100] w-[230px] overflow-hidden rounded-2xl border border-outline-variant bg-white p-1.5 shadow-[0_18px_50px_rgba(45,28,24,.22)]" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={(event) => event.stopPropagation()}><div className="border-b border-outline-variant px-3 py-2"><p className="truncate text-[10px] font-black uppercase tracking-[.12em] text-on-surface-variant">{contextMenu.item.label}</p></div><button type="button" role="menuitem" onClick={() => toggleQuickAccess(contextMenu.item)} className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-extrabold text-on-surface transition hover:bg-primary-container hover:text-primary"><span className="material-symbols-outlined text-[18px]">{quickAccess.includes(contextMenu.item.to) ? 'star' : 'star_outline'}</span>{quickAccess.includes(contextMenu.item.to) ? 'Gỡ khỏi truy cập nhanh' : 'Thêm vào truy cập nhanh'}</button></div>}
+      {sidebarContextMenu && createPortal(<div role="menu" onClick={event => event.stopPropagation()} className="fixed z-[120] min-w-52 rounded-xl border border-outline-variant bg-white p-1.5 shadow-[0_12px_32px_rgba(24,24,27,.18)]" style={{ left: Math.min(sidebarContextMenu.x, window.innerWidth - 220), top: Math.min(sidebarContextMenu.y, window.innerHeight - 56) }}>
+        <button type="button" role="menuitem" onClick={addSidebarQuickAccess} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-low hover:text-primary"><Star aria-hidden="true" className="h-4 w-4 text-primary" strokeWidth={1.8} />Thêm vào quick access</button>
+      </div>, document.body)}
+
     </aside>
   );
 }

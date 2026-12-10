@@ -224,7 +224,7 @@ function WithdrawModal({ platform, maxAmount, onClose, onSuccess, user }) {
 
 export default function FundManagement() {
   const { user } = useAuth();
-  const [summary, setSummary] = useState({ totalFundBalance: 0, platformBalances: [], adminDeposits: [], totalImportDebt: 0 });
+  const [summary, setSummary] = useState({ totalFundBalance: 0, reservedImportAmount: 0, availableFundBalance: 0, platformBalances: [], adminDeposits: [], totalImportDebt: 0 });
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
@@ -369,6 +369,11 @@ export default function FundManagement() {
     }
   };
 
+  const getTransactionNote = (note = '') => note
+    .replace('Updated reservation after import ticket edit', 'Cập nhật tiền niêm phong theo phiếu nhập mới')
+    .replace('Adjust reservation after import ticket edit', 'Điều chỉnh tiền niêm phong sau khi sửa phiếu nhập')
+    .replace('Release reservation on deleted import ticket', 'Giải phóng tiền niêm phong do xoá phiếu nhập');
+
   return (
     <Layout>
       {toast && (
@@ -378,7 +383,7 @@ export default function FundManagement() {
       )}
 
       {showDeposit && <DepositModal user={user} onClose={() => setShowDeposit(false)} onSuccess={() => handleSuccess('Góp vốn thành công')} />}
-      {showWithdrawCapital && <WithdrawCapitalModal user={user} maxAmount={summary.totalFundBalance} onClose={() => setShowWithdrawCapital(false)} onSuccess={() => handleSuccess('Rút vốn thành công')} />}
+      {showWithdrawCapital && <WithdrawCapitalModal user={user} maxAmount={summary.availableFundBalance ?? summary.totalFundBalance} onClose={() => setShowWithdrawCapital(false)} onSuccess={() => handleSuccess('Rút vốn thành công')} />}
       {withdrawPlatform && <WithdrawModal user={user} platform={withdrawPlatform.platform} maxAmount={withdrawPlatform.availableBalance} onClose={() => setWithdrawPlatform(null)} onSuccess={() => handleSuccess('Rút tiền thành công')} />}
       {showFundDetails && <FundOverviewModal summary={summary} onClose={() => setShowFundDetails(false)} />}
       {showShopeeReconciliation && <ShopeeReconciliationModal onClose={() => setShowShopeeReconciliation(false)} onSuccess={fetchData} />}
@@ -393,42 +398,63 @@ export default function FundManagement() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch mb-8">
           {/* Main Fund Card */}
-          <div className="lg:col-span-1 min-h-[272px] bg-gradient-to-br from-on-primary-container to-secondary rounded-2xl p-6 shadow-sm flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/5" />
-            <div className="absolute -right-4 -bottom-10 w-56 h-56 rounded-full bg-white/5" />
+          <div className="lg:col-span-1 h-full min-h-[430px] bg-gradient-to-br from-[#173d79] via-[#17618b] to-[#159a91] rounded-2xl p-4 md:p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
+            <div className="absolute -right-10 -top-12 w-44 h-44 rounded-full border border-white/10 bg-white/5" />
+            <div className="absolute -right-12 -bottom-16 w-56 h-56 rounded-full border border-white/10 bg-white/5" />
             <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-                  <span className="material-symbols-outlined text-white text-[20px]">account_balance_wallet</span>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/15 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-white text-[21px]">account_balance_wallet</span>
+                  </div>
+                  <div>
+                    <p className="text-white/75 text-[11px] font-extrabold uppercase tracking-[0.12em]">Tổng tài sản chung</p>
+                  </div>
                 </div>
-                <p className="text-white/80 text-[13px] font-bold uppercase tracking-wider">Tổng tài sản chung</p>
+                <span className="rounded-full border border-emerald-200/25 bg-emerald-300/15 px-2.5 py-1 text-[10px] font-bold text-emerald-100">ĐANG THEO DÕI</span>
               </div>
-              <h2 className="text-[32px] font-black text-white mt-2 leading-tight">{formatPrice(summary.totalFundBalance)}</h2>
-              <p className="text-white/60 text-[12px] mt-1 mb-3">Số dư quỹ hiện tại</p>
+
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 shadow-inner backdrop-blur-sm">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-white/75">Có thể sử dụng</p>
+                  <p className="mt-0.5 truncate text-[23px] font-black leading-tight text-white">{formatPrice(summary.availableFundBalance ?? summary.totalFundBalance)}</p>
+                </div>
+                <span className="material-symbols-outlined shrink-0 text-[19px] text-emerald-200">check_circle</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowFundDetails(true)}
-                className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/12 px-3.5 py-2 text-[12px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/20"
               >
-                <span className="material-symbols-outlined text-[16px]">visibility</span>
+                <span className="material-symbols-outlined text-[17px]">visibility</span>
                 Xem chi tiết tài sản
-                <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
+                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
               </button>
             </div>
-            <div className="relative z-10 mt-6 flex gap-3 pt-4 border-t border-white/20">
-              <button onClick={() => setShowDeposit(true)} className="flex-1 bg-white/20 hover:bg-white/30 transition-colors py-2.5 rounded-xl text-[13px] font-bold text-white flex items-center justify-center gap-2 backdrop-blur-sm">
-                <span className="material-symbols-outlined text-[18px]">add_circle</span>
-                Góp vốn
+            <div className="relative z-10 mt-3 border-t border-white/20 pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-white/75 text-[10px] font-extrabold uppercase tracking-wider">Doanh thu chưa rút</p>
+                <span className="material-symbols-outlined text-[15px] text-white/55">trending_up</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {summary.platformBalances.slice(0, 6).map(p => (
+                  <div key={p.platform} className="min-w-0 rounded-lg border border-white/10 bg-white/10 px-2 py-1.5">
+                    <p className="truncate text-white/60 text-[9px] font-bold capitalize">{p.platform}</p>
+                    <p className="mt-0.5 truncate text-white text-[11px] font-extrabold">{formatPrice(p.availableBalance)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="relative z-10 mt-3 flex gap-2 border-t border-white/20 pt-3">
+              <button onClick={() => setShowDeposit(true)} className="flex-1 rounded-xl bg-white/15 py-2.5 text-[12px] font-bold text-white transition-colors hover:bg-white/25">
+                <span className="material-symbols-outlined mr-1 align-middle text-[16px]">add_circle</span>Góp vốn
               </button>
-              <button onClick={() => setShowWithdrawCapital(true)} disabled={summary.totalFundBalance <= 0} className="flex-1 bg-white/10 hover:bg-white/20 transition-colors py-2.5 rounded-xl text-[13px] font-bold text-white flex items-center justify-center gap-2 backdrop-blur-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                <span className="material-symbols-outlined text-[18px]">remove_circle</span>
-                Rút vốn
+              <button onClick={() => setShowWithdrawCapital(true)} disabled={(summary.availableFundBalance ?? summary.totalFundBalance) <= 0} className="flex-1 rounded-xl bg-white/10 py-2.5 text-[12px] font-bold text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50">
+                <span className="material-symbols-outlined mr-1 align-middle text-[16px]">remove_circle</span>Rút vốn
               </button>
             </div>
           </div>
-
-          {/* Platform accounts */}
-          <div className="lg:col-span-2 min-w-0 rounded-2xl border border-outline-variant/30 bg-white/60 p-3 md:p-4 shadow-sm">
+          <div className="lg:col-span-2 h-full min-h-[430px] min-w-0 rounded-2xl border border-outline-variant/30 bg-white/60 p-3 md:p-4 shadow-sm">
             <div className="flex items-center justify-between gap-4 mb-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -463,7 +489,7 @@ export default function FundManagement() {
                     const canWithdraw = Number(p.availableBalance || 0) > 0;
                     const displayedUnpaid = Number(p.unpaidAmount || 0);
                     return (
-                      <article key={p.platform} className="min-w-[218px] md:min-w-[230px] snap-start relative overflow-hidden rounded-2xl border border-outline-variant/30 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-md">
+                      <article key={p.platform} className="min-w-[218px] md:min-w-[230px] h-[330px] snap-start relative flex flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-white p-4 shadow-xs transition-all hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-md">
                         <div className="absolute -right-7 -top-8 h-24 w-24 rounded-full opacity-[0.08]" style={{ background: visual.color }} />
                         <div className="relative flex items-center gap-3">
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: visual.color, background: visual.background }}>
@@ -481,15 +507,15 @@ export default function FundManagement() {
                           </div>
                         </div>
                         <p className="relative mt-5 text-[23px] font-black leading-none tracking-tight text-on-surface">{formatPrice(p.availableBalance)}</p>
-                        {p.platform === 'shopee' && (
+                        {p.platform === 'shopee' ? (
                           <div className="relative mt-4 text-[10px]">
                             <div className="rounded-lg bg-amber-50 px-2 py-2 text-amber-800">
                               <p className="font-bold uppercase">Chưa thanh toán</p>
                               <p className="mt-0.5 text-[11px] font-black">{formatPrice(displayedUnpaid)}</p>
                             </div>
                           </div>
-                        )}
-                        <button onClick={() => setWithdrawPlatform(p)} disabled={!canWithdraw} className="relative mt-5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-[12px] font-extrabold text-on-surface transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-45">
+                        ) : <div className="mt-4 h-[42px]" />}
+                        <button onClick={() => setWithdrawPlatform(p)} disabled={!canWithdraw} className="relative mt-auto flex w-full items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-[12px] font-extrabold text-on-surface transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-45">
                           <span className="material-symbols-outlined text-[16px]">payments</span>
                           Rút tiền
                         </button>
@@ -631,7 +657,7 @@ export default function FundManagement() {
                       ? t.fund_change 
                       : (t.platform_change !== 0 
                           ? t.platform_change 
-                          : (t.type === 'revenue_withdrawal' ? -t.amount : (t.type === 'order_revenue' ? t.amount : 0)));
+                          : (t.type === 'revenue_withdrawal' ? -t.amount : (t.type === 'order_revenue' ? t.amount : (t.type === 'import_payment_reservation' ? -t.amount : (t.type === 'import_payment_release' ? t.amount : 0)))));
 
                     return (
                       <tr key={t._id} className="hover:bg-surface-container-low/50 transition-colors">
@@ -655,7 +681,7 @@ export default function FundManagement() {
                           {t.fee > 0 ? formatPrice(t.fee) : '-'}
                         </td>
                         <td className="px-6 py-3 text-[13px] text-on-surface max-w-[250px]" title={t.note}>
-                          <p className="truncate">{t.note || '-'}</p>
+                          <p className="truncate">{getTransactionNote(t.note) || '-'}</p>
                           {t.type === 'ad_topup' && (
                             <p className="mt-1 text-[11px] text-on-surface-variant">Vào tài khoản quảng cáo: {formatPrice(t.amount)}</p>
                           )}

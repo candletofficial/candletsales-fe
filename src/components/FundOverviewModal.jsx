@@ -8,7 +8,9 @@ const accountLabel = (accountId) => (
 
 export default function FundOverviewModal({ summary, onClose }) {
   const details = useMemo(() => {
-    const currentFund = Number(summary?.totalFundBalance || 0);
+    // Temporary import reservations are already unavailable to the common fund.
+    // Use the net available balance here so the detail view matches the main card.
+    const currentFund = Number(summary?.availableFundBalance ?? summary?.totalFundBalance ?? 0);
     const unpaidTotal = Number(summary?.totalUnpaidAmount || 0);
     const importDebt = Number(summary?.totalImportDebt || 0);
     const platformAvailable = (summary?.platformBalances || [])
