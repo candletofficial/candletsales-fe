@@ -47,7 +47,7 @@ const compactMoney = value => {
 };
 const preciseCompactMoney = value => {
   const n = Number(value) || 0;
-  const format = amount => amount.toLocaleString('vi-VN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const format = amount => amount.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
   if (Math.abs(n) >= 1e9) return `${format(n / 1e9)} tỷ ₫`;
   if (Math.abs(n) >= 1e6) return `${format(n / 1e6)} tr ₫`;
   return `${format(n)} ₫`;

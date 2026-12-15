@@ -338,7 +338,8 @@ function EmployeeStatsModal({ employeeStats, onClose }) {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {employeeStats.map(stat => {
-                const settledPercent = stat.total > 0 ? (stat.settledAmount / stat.total * 100) : 0;
+                const coveredAmount = stat.settledAmount + stat.reservedAmount;
+                const settledPercent = stat.total > 0 ? (coveredAmount / stat.total * 100) : 0;
                 
                 return (
                   <div key={stat.name} className="bg-white border border-outline-variant/40 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
@@ -403,8 +404,8 @@ function EmployeeStatsModal({ employeeStats, onClose }) {
                       {/* Amounts breakdown */}
                       <div className="flex justify-between mt-3 text-[13px]">
                         <div>
-                          <p className="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold mb-1">Đã tất toán</p>
-                          <p className="font-bold text-[#059669]">{formatPrice(stat.settledAmount)}</p>
+                          <p className="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold mb-1">Đã trả / niêm phong</p>
+                          <p className="font-bold text-[#059669]">{formatPrice(coveredAmount)}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-[10px] text-on-surface-variant uppercase tracking-wider font-bold mb-1">Còn nợ</p>
@@ -726,7 +727,8 @@ export default function ImportManagement() {
         name, 
         count: 0, 
         total: 0, 
-        settledAmount: 0, 
+        settledAmount: 0,
+        reservedAmount: 0,
         unsettledAmount: 0,
         settledCount: 0,
         unsettledCount: 0,
@@ -741,11 +743,16 @@ export default function ImportManagement() {
       st.itemsCount += t.items?.length || 0;
       globalTotal += t.total_amount || 0;
 
+      const ticketTotal = Number(t.total_amount) || 0;
       if ((t.payment_status || 'unsettled') === 'settled') {
-        st.settledAmount += t.total_amount || 0;
+        st.settledAmount += ticketTotal;
         st.settledCount += 1;
+      } else if (t.payment_status === 'reserved') {
+        const reservedAmount = Math.min(ticketTotal, Math.max(0, Number(t.reserved_amount ?? ticketTotal) || 0));
+        st.reservedAmount += reservedAmount;
+        st.unsettledAmount += Math.max(0, ticketTotal - reservedAmount);
       } else {
-        st.unsettledAmount += t.total_amount || 0;
+        st.unsettledAmount += ticketTotal;
         st.unsettledCount += 1;
       }
 
