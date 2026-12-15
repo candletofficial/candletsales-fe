@@ -28,7 +28,7 @@ function ImportModal({ materials, user, onClose, onSave, initialMaterialId, edit
 
   const materialOptions = useMemo(() => materials.map(m => materialSelectOption(
     m,
-    `${m.sku} - ${m.name} (${m.unit})`,
+    m.name,
   )), [materials]);
 
   const handleAddItem = () => {
