@@ -58,6 +58,33 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// Bộ lọc trạng thái thông minh: chỉ áp dụng cho đơn website hoặc đơn có link theo dõi.
+const SMART_STATUS_STALE_MS = 24 * 60 * 60 * 1000;
+const SMART_STATUS_ACTIVE = ['pending', 'confirmed', 'shipping', 'returning'];
+const SMART_STATUS_OPTIONS = [
+  { val: 'all' },
+  { val: 'needs_update', label: 'Cần cập nhật (quá 1 ngày)' },
+  { val: 'pending', label: 'Chờ xác nhận' },
+  { val: 'confirmed', label: 'Đã chấp nhận' },
+  { val: 'shipping', label: 'Đang giao hàng' },
+  { val: 'delivered', label: 'Giao thành công' },
+];
+const isSmartStatusOrder = (order) => order?.source === 'website' || Boolean(order?.tracking_enabled);
+const isSmartStatusStale = (order, now = Date.now()) => {
+  if (!isSmartStatusOrder(order)) return false;
+  if (['cancelled', 'returned'].includes(order.status)) return false;
+  if (!SMART_STATUS_ACTIVE.includes(order.delivery_status || 'pending')) return false;
+  const changedAt = new Date(order.delivery_status_updated_at || order.updatedAt || order.ordered_at).getTime();
+  return Number.isFinite(changedAt) && now - changedAt > SMART_STATUS_STALE_MS;
+};
+const matchesSmartStatus = (order, filter) => {
+  if (filter === 'all') return true;
+  if (!isSmartStatusOrder(order)) return false;
+  if (filter === 'needs_update') return isSmartStatusStale(order);
+  if (['cancelled', 'returned'].includes(order.status)) return false;
+  return (order.delivery_status || 'pending') === filter;
+};
+
 // ── Modal Tạo / Chỉnh sửa đơn hàng ───────────────────────────────
 function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, onMarkSeeding, onMaterialsSaved, onTrackingCreated, onStatusSaved, isReplacementMode = false, isSeedingMode = false }) {
   const isEdit = !!order;
@@ -837,9 +864,6 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                               isSelected ? 'text-white/90' : isCompleted ? 'text-emerald-700' : isNext ? 'text-blue-600' : 'text-stone-400'
                             }`}>
                               #{st.step}
-                              {isCompleted && (
-                                <span className="material-symbols-outlined text-[13px] text-emerald-600">check_circle</span>
-                              )}
                             </span>
 
                             {isSelected ? (
@@ -2705,13 +2729,15 @@ export default function OrderManagement() {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'completed' | 'returned'
   // Shipping filter
   const [shippingFilter, setShippingFilter] = useState('all'); // 'all' | 'express'
+  // Smart status filter (website / smart-tracking orders)
+  const [smartStatusFilter, setSmartStatusFilter] = useState('all');
   // Search from URL
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get('q') || '';
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, datePreset, customFrom, customTo, sourceFilter, statusFilter, shippingFilter]);
+  }, [searchQuery, datePreset, customFrom, customTo, sourceFilter, statusFilter, shippingFilter, smartStatusFilter]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -2923,6 +2949,9 @@ export default function OrderManagement() {
         (!o.delivery_status || o.delivery_status === 'pending');
       if (!isWebsiteExpressPending) return false;
     }
+
+    // Lọc theo trạng thái thông minh (đơn website / có link theo dõi)
+    if (!matchesSmartStatus(o, smartStatusFilter)) return false;
 
     // Lọc theo trạng thái
     if (statusFilter !== 'all') {
@@ -3206,6 +3235,27 @@ export default function OrderManagement() {
                   <option value="facebook">Facebook</option>
                   <option value="instagram">Instagram</option>
                   <option value="khác">Khác</option>
+                </select>
+              </div>
+
+              {/* Lọc trạng thái thông minh */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-stone-600 flex items-center gap-1" title="Áp dụng cho đơn website hoặc đơn có link theo dõi thông minh">
+                  <span className="material-symbols-outlined text-[16px] text-teal-600">track_changes</span>
+                  Trạng thái:
+                </span>
+                <select
+                  value={smartStatusFilter}
+                  onChange={(e) => { setSmartStatusFilter(e.target.value); setCurrentPage(1); }}
+                  className={`border rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-primary cursor-pointer ${
+                    smartStatusFilter === 'all' ? 'border-stone-200 bg-stone-50/70 text-stone-800' : 'border-teal-300 bg-teal-50 text-teal-800'
+                  }`}
+                >
+                  {SMART_STATUS_OPTIONS.map(opt => {
+                    if (opt.val === 'all') return <option key={opt.val} value={opt.val}>Tất cả đơn</option>;
+                    const count = baseFilteredOrders.filter(o => matchesSmartStatus(o, opt.val)).length;
+                    return <option key={opt.val} value={opt.val}>{opt.label} ({count})</option>;
+                  })}
                 </select>
               </div>
             </div>

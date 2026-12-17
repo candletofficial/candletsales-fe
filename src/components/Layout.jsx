@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import SmartAlerts from './SmartAlerts';
+import OrderStatusReminder from './OrderStatusReminder';
 
 export default function Layout({ children, headerContent, headerBrand }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -36,6 +37,7 @@ export default function Layout({ children, headerContent, headerBrand }) {
       
       {/* Global AI Smart Alerts */}
       <SmartAlerts />
+      <OrderStatusReminder />
     </div>
   );
 }
