@@ -1261,7 +1261,7 @@ function ProductModal({ product, products = [], materials, onClose, onSave, onDe
                   {(form.formula_components || []).length > 0 && <div className="mt-3 space-y-2">
                     {form.formula_components.map((item, index) => (
                       <div key={index} className="flex flex-col gap-2 rounded-xl border border-indigo-100 bg-white p-3 sm:flex-row sm:items-center">
-                        <div className="min-w-0 flex-1"><SearchableSelect options={subFormulaOptions.filter(option => option.value === item.formula_id || !(form.formula_components || []).some(component => component.formula_id === option.value))} value={item.formula_id} onChange={value => setForm(current => ({ ...current, formula_components: current.formula_components.map((component, componentIndex) => componentIndex === index ? { ...component, formula_id: value } : component) }))} placeholder="-- Chọn công thức phụ --" /></div>
+                        <div className="min-w-0 flex-1"><SearchableSelect portalMenu options={subFormulaOptions.filter(option => option.value === item.formula_id || !(form.formula_components || []).some(component => component.formula_id === option.value))} value={item.formula_id} onChange={value => setForm(current => ({ ...current, formula_components: current.formula_components.map((component, componentIndex) => componentIndex === index ? { ...component, formula_id: value } : component) }))} placeholder="-- Chọn công thức phụ --" /></div>
                         <label className="flex items-center gap-2 text-xs font-semibold text-stone-600"><span className="whitespace-nowrap">Số phần / SP</span><input type="number" min="0.0001" step="0.01" value={item.quantity} onChange={event => setForm(current => ({ ...current, formula_components: current.formula_components.map((component, componentIndex) => componentIndex === index ? { ...component, quantity: Number(event.target.value) } : component) }))} className="w-24 rounded-lg border border-stone-200 px-3 py-2 text-sm font-bold outline-none focus:border-primary" /></label>
                         <button type="button" onClick={() => setForm(current => ({ ...current, formula_components: current.formula_components.filter((_, componentIndex) => componentIndex !== index) }))} className="flex size-9 shrink-0 items-center justify-center self-end rounded-lg text-stone-400 transition hover:bg-red-50 hover:text-red-600 sm:self-auto" aria-label="Bỏ công thức phụ"><span className="material-symbols-outlined text-lg">delete</span></button>
                       </div>
@@ -1281,6 +1281,7 @@ function ProductModal({ product, products = [], materials, onClose, onSave, onDe
                         {item.suspended === true && <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"><span className="material-symbols-outlined text-[13px]">pause</span>Đang đình chỉ</span>}
                         {item.replacement_for && <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800"><span className="material-symbols-outlined text-[13px]">swap_horiz</span>Nguyên liệu thay thế tạm thời</span>}
                         <SearchableSelect
+                          portalMenu
                           options={materialOptions.filter(m => m.value === item.ingredient_id || !form.base_ingredients.some(b => b.ingredient_id === m.value))}
                           value={item.ingredient_id}
                           onChange={(val) => {
@@ -1679,6 +1680,7 @@ function ProductModal({ product, products = [], materials, onClose, onSave, onDe
                               <div key={componentIndex} className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <div className="min-w-0 flex-1">
                                   <SearchableSelect
+                                    portalMenu
                                     options={subFormulaOptions.filter(option => option.value === item.formula_id || !(sku.formula_components || []).some(component => component.formula_id === option.value))}
                                     value={item.formula_id}
                                     onChange={value => {
@@ -1751,6 +1753,7 @@ function ProductModal({ product, products = [], materials, onClose, onSave, onDe
                                 {item.replacement_for && <span className="whitespace-nowrap rounded-full bg-sky-100 px-2 py-1 text-[9px] font-bold text-sky-800">Thay thế tạm</span>}
                                 <div className="flex-1 min-w-[220px]">
                                   <SearchableSelect
+                                    portalMenu
                                     options={materialOptions.filter(m => m.value === item.ingredient_id || (!form.base_ingredients.some(b => b.ingredient_id === m.value) && !sku.extra_ingredients.some(e => e.ingredient_id === m.value)))}
                                     value={item.ingredient_id}
                                     onChange={(val) => {
