@@ -160,32 +160,22 @@ function AdCostModal({ record, defaultDate, onClose, onSave, onDelete }) {
       : (defaultDate || new Date().toISOString().split('T')[0])
   );
 
+  // VAT đã tính ở lần nạp tiền nên chi phí quảng cáo chỉ gồm số tiền gốc.
   const isOldRecord = record && record.base_amount == null;
-  const initialVat = isOldRecord ? getVatForPlatform(record.platform) : (record?.vat ?? getVatForPlatform(record?.platform || 'shopee'));
-
   let initialBaseAmount = record?.base_amount ?? '';
   if (isOldRecord && record?.amount) {
-    initialBaseAmount = Number((record.amount / (1 + initialVat / 100)).toFixed(2));
+    const legacyVat = getVatForPlatform(record.platform);
+    initialBaseAmount = Number((record.amount / (1 + legacyVat / 100)).toFixed(2));
     if (initialBaseAmount % 1 === 0) initialBaseAmount = Math.round(initialBaseAmount);
   }
 
   const [platform, setPlatform] = useState(record?.platform || 'shopee');
   const [baseAmount, setBaseAmount] = useState(initialBaseAmount);
-  const [vat, setVat] = useState(initialVat);
   const [note, setNote] = useState(record?.note || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handlePlatformChange = (p) => {
-    setPlatform(p);
-    if (isEdit && p === record.platform) {
-      setVat(initialVat);
-    } else {
-      setVat(getVatForPlatform(p));
-    }
-  };
-
-  const amount = baseAmount ? Number(baseAmount) + (Number(baseAmount) * Number(vat) / 100) : 0;
+  const handlePlatformChange = (p) => setPlatform(p);
 
   const handleSubmit = async () => {
     if (!baseAmount || Number(baseAmount) < 0) { setError('Vui lòng nhập chi phí hợp lệ'); return; }
@@ -195,8 +185,8 @@ function AdCostModal({ record, defaultDate, onClose, onSave, onDelete }) {
         date: new Date(date),
         platform,
         base_amount: Number(baseAmount),
-        vat: Number(vat),
-        amount: amount,
+        vat: 0,
+        amount: Number(baseAmount),
         note
       };
       if (isEdit) await adCostService.updateAdCost(record._id, payload);
@@ -246,26 +236,14 @@ function AdCostModal({ record, defaultDate, onClose, onSave, onDelete }) {
             </div>
           </div>
 
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="block text-[13px] font-bold text-on-surface-variant mb-2">Chi phí gốc (VNĐ)</label>
+          <div>
+            <div>
+              <label className="block text-[13px] font-bold text-on-surface-variant mb-2">Chi phí (VNĐ)</label>
               <input type="number" min="0" value={baseAmount} onChange={e => setBaseAmount(e.target.value)}
                 placeholder="Ví dụ: 500000"
                 className="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-[16px] font-bold focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
             </div>
-            <div className="w-[100px]">
-              <label className="block text-[13px] font-bold text-on-surface-variant mb-2">VAT (%)</label>
-              <input type="number" min="0" max="100" step="any" inputMode="decimal" value={vat} onChange={e => setVat(e.target.value)}
-                className="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-[16px] font-bold text-center focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" />
-            </div>
           </div>
-
-          {baseAmount > 0 && (
-            <div className="bg-primary-container/30 px-4 py-3 rounded-lg border border-primary/20 flex justify-between items-center">
-              <span className="text-[13px] font-bold text-on-surface-variant">Tổng chi phí (Gốc + VAT)</span>
-              <span className="text-[16px] font-bold text-primary">{formatPrice(amount)}</span>
-            </div>
-          )}
 
           <div>
             <label className="block text-[13px] font-bold text-on-surface-variant mb-2">Ghi chú</label>
