@@ -712,388 +712,206 @@ export default function ShopLayout() {
         </div>
       </main>
 
-      {/* Mobile footer */}
+      {/* BEGIN: MainFooter — Phong cách Boutique Nến Thơm Cao Cấp, 100% thông tin thực sự hoạt động */}
       {location.pathname !== '/checkout' && (
         <footer
-          className="hidden"
-          data-purpose="mobile-footer"
+          className={`relative z-10 mt-auto overflow-hidden bg-[#140507] text-xs text-[#E8D9D5] ${!isBottomNavHidden ? 'pb-16 lg:pb-0' : ''}`}
+          data-purpose="main-footer"
         >
-          <div className="h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent"></div>
+          {/* Viền ánh vàng kim mảnh ở đỉnh */}
+          <div className="h-px w-full bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" />
 
-          <div className="px-4 pb-4 pt-5">
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
-              <Link to="/" className="min-w-0">
-                <img
-                  src="/logo.png"
-                  alt="Candlet"
-                  className="h-8 w-auto object-contain brightness-0 invert"
-                />
-                <p className="mt-1 truncate text-[10px] text-stone-400">
-                  Nến thơm thủ công · Thắp hương thơm, giữ khoảnh khắc
+          {/* Ánh nến hổ phách dịu đa lớp */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(55% 45% at 50% 0%, rgba(230, 173, 92, 0.14) 0%, transparent 70%), radial-gradient(40% 50% at 10% 85%, rgba(146, 64, 14, 0.12) 0%, transparent 70%), radial-gradient(45% 55% at 92% 90%, rgba(127, 29, 29, 0.24) 0%, transparent 70%)',
+            }}
+          />
+
+          {/* Watermark thương hiệu siêu mờ ở nền đáy */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap font-serif-display text-[108px] sm:text-[156px] font-bold tracking-[0.26em] text-amber-100/[0.028] leading-none"
+          >
+            CANDLET
+          </div>
+
+          <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
+            {/* Dải mở đầu phong cách Editorial */}
+            <div className="flex flex-col items-center justify-between gap-5 border-b border-amber-200/10 py-10 sm:py-12 md:flex-row">
+              <div className="text-center md:text-left">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-amber-300/75">
+                  Artisan Candle Studio
                 </p>
+                <p className="mt-2 font-serif-display text-2xl sm:text-[28px] italic font-normal leading-snug text-amber-50">
+                  “Thắp một ngọn nến, gửi một lời chưa nói.”
+                </p>
+              </div>
+              <Link
+                to="/shop"
+                className="group inline-flex shrink-0 items-center gap-2.5 rounded-full border border-amber-200/35 bg-amber-100/[0.07] px-6 py-3 text-[12px] font-semibold tracking-wide text-amber-100 backdrop-blur-xs transition-all duration-300 hover:border-amber-200/70 hover:bg-amber-200 hover:text-[#1F080C]"
+              >
+                <span>Khám phá bộ sưu tập</span>
+                <i className="ph-bold ph-arrow-right text-sm transition-transform duration-300 group-hover:translate-x-1"></i>
               </Link>
+            </div>
 
+            {/* Khối nội dung chính 4 cột */}
+            <div className="grid grid-cols-1 gap-10 border-b border-amber-200/10 py-11 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+              {/* Cột 1: Thương hiệu & Liên hệ trực tiếp */}
+              <div className="space-y-5 lg:col-span-5">
+                <Link to="/" className="inline-flex items-center gap-3.5 group focus:outline-none">
+                  <img
+                    src="/logo.png"
+                    alt="Candlet Shop"
+                    className="h-10 sm:h-11 w-auto object-contain brightness-0 invert opacity-95 transition-opacity group-hover:opacity-100"
+                  />
+                  <span className="h-6 w-px bg-amber-200/25" />
+                  <span className="font-serif-display text-lg font-bold tracking-[0.2em] text-amber-100">
+                    CANDLET
+                  </span>
+                </Link>
+
+                <p className="max-w-sm text-[12.5px] leading-relaxed text-[#CBB8B2]">
+                  Nến thơm thủ công kết hợp thông điệp ẩn hiện dần sau khi thắp — món quà cảm xúc tinh tế dành cho những người bạn trân quý.
+                </p>
+
+                <address className="not-italic max-w-sm divide-y divide-white/[0.07] text-[12.5px]">
+                  <a
+                    href="tel:0328624761"
+                    className="group flex items-center justify-between py-2.5 text-stone-200 transition-colors hover:text-amber-200"
+                  >
+                    <span className="inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                      <i className="ph ph-phone-call text-base text-amber-300/90"></i>
+                      Hotline
+                    </span>
+                    <span className="font-mono font-semibold tracking-wider text-amber-50 group-hover:text-amber-200">
+                      032.862.4761
+                    </span>
+                  </a>
+                  <a
+                    href="mailto:candlet.official@gmail.com"
+                    className="group flex items-center justify-between py-2.5 text-stone-200 transition-colors hover:text-amber-200"
+                  >
+                    <span className="inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.14em] text-stone-400">
+                      <i className="ph ph-envelope-simple text-base text-amber-300/90"></i>
+                      Email
+                    </span>
+                    <span className="font-mono text-[12px] text-amber-50/90 group-hover:text-amber-200">
+                      candlet.official@gmail.com
+                    </span>
+                  </a>
+                  {shopAddress && (
+                    <div className="flex items-start gap-2.5 pt-3 text-[12px] leading-relaxed text-stone-300/90">
+                      <i className="ph ph-map-pin mt-0.5 shrink-0 text-base text-amber-300/90"></i>
+                      <span>{shopAddress}</span>
+                    </div>
+                  )}
+                </address>
+              </div>
+
+              {/* Cột 2: Khám phá */}
+              <div className="space-y-4 lg:col-span-2">
+                <h4 className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-amber-300/85">
+                  Khám phá
+                </h4>
+                <ul className="space-y-3 text-[13px]">
+                  {[
+                    { to: '/shop', label: 'Cửa hàng nến' },
+                    { to: '/custom-candles', label: 'Quà tặng Custom' },
+                    { to: '/guide', label: 'Cẩm nang nến' },
+                    { to: '/stories', label: 'Câu chuyện Candlet' },
+                  ].map((item) => (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to}
+                        className="relative inline-block pb-0.5 text-[#DFD1CC] transition-colors hover:text-amber-100 after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-amber-300/80 after:transition-all after:duration-300 hover:after:w-full"
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Cột 3: Hỗ trợ */}
+              <div className="space-y-4 lg:col-span-2">
+                <h4 className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-amber-300/85">
+                  Hỗ trợ
+                </h4>
+                <ul className="space-y-3 text-[13px]">
+                  {[
+                    { to: '/order-lookup', label: 'Tra cứu đơn hàng' },
+                    { to: '/orders', label: 'Đơn hàng của tôi' },
+                    { to: '/privacy-policy', label: 'Quyền riêng tư' },
+                    { to: '/copyright-ownership', label: 'Bản quyền & sở hữu' },
+                  ].map((item) => (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to}
+                        className="relative inline-block pb-0.5 text-[#DFD1CC] transition-colors hover:text-amber-100 after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-amber-300/80 after:transition-all after:duration-300 hover:after:w-full"
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Cột 4: Thẻ Thanh toán & Tra cứu đơn */}
+              <div className="lg:col-span-3">
+                <div className="relative overflow-hidden rounded-2xl border border-amber-200/15 bg-gradient-to-b from-white/[0.06] to-white/[0.02] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.35)]">
+                  <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-amber-400/10 blur-2xl" />
+
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300/80">
+                    Thanh toán &amp; Đơn hàng
+                  </p>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-stone-300/90">
+                    Hỗ trợ chuyển khoản xác nhận tự động hoặc thanh toán khi nhận hàng.
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                    <div className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200/20 bg-black/25 px-3 py-2 text-[11.5px] font-semibold text-amber-100">
+                      <i className="ph-bold ph-qr-code text-base text-amber-300"></i>
+                      <span>VietQR</span>
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[11.5px] font-semibold text-stone-100">
+                      <i className="ph-bold ph-money text-base text-amber-300"></i>
+                      <span>COD</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/order-lookup"
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-100 px-4 py-2.5 text-[12px] font-bold text-[#1F080C] transition-all duration-200 hover:bg-amber-200 hover:shadow-[0_6px_20px_rgba(251,191,36,0.22)]"
+                  >
+                    <i className="ph-bold ph-package text-sm"></i>
+                    <span>Tra cứu đơn hàng</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom bar */}
+            <div className="flex flex-col items-center justify-between gap-4 py-6 text-[11.5px] text-stone-400 sm:flex-row">
+              <span>© {new Date().getFullYear()} Candlet Shop · Nến thơm thủ công &amp; thông điệp ẩn.</span>
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-amber-200 transition-colors active:bg-white/10"
-                aria-label="Lên đầu trang"
+                className="group inline-flex items-center gap-2 rounded-full border border-amber-200/20 bg-white/[0.03] px-4 py-1.5 text-[11px] font-semibold tracking-wide text-amber-100/90 transition-all hover:border-amber-200/50 hover:bg-amber-200/15 hover:text-white cursor-pointer"
+                aria-label="Cuộn lên đầu trang"
               >
-                <i className="ph-bold ph-arrow-up text-sm"></i>
+                <span>Lên đầu trang</span>
+                <span className="grid size-5 place-items-center rounded-full bg-amber-200/15 text-amber-200 transition-transform group-hover:-translate-y-0.5">
+                  <i className="ph-bold ph-arrow-up text-[11px]"></i>
+                </span>
               </button>
-            </div>
-
-            <nav className="grid grid-cols-2 gap-1.5 border-b border-white/10 py-3.5 text-[10.5px] font-semibold" aria-label="Liên kết cuối trang">
-              <Link to="/shop" className="flex min-h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-2 text-stone-100 transition-colors active:bg-white/15">
-                <i className="ph-bold ph-storefront text-sm text-amber-300"></i>
-                <span>Cửa hàng</span>
-              </Link>
-              <Link to="/order-lookup" className="flex min-h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-2 text-stone-100 transition-colors active:bg-white/15">
-                <i className="ph-bold ph-package text-sm text-amber-300"></i>
-                <span>Tra cứu đơn</span>
-              </Link>
-              <Link to="/guide" className="flex min-h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-2 text-stone-100 transition-colors active:bg-white/15">
-                <i className="ph-bold ph-book-open text-sm text-amber-300"></i>
-                <span>Cẩm nang</span>
-              </Link>
-              <Link to="/stories" className="flex min-h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-2 text-stone-100 transition-colors active:bg-white/15">
-                <i className="ph-bold ph-article text-sm text-amber-300"></i>
-                <span>Câu chuyện</span>
-              </Link>
-            </nav>
-
-            <address className="border-b border-white/10 py-3.5 text-[10.5px] not-italic text-stone-300">
-              <div className="grid grid-cols-2 gap-3">
-                <a href="tel:0328624761" className="flex items-center gap-2">
-                  <i className="ph-bold ph-phone text-sm text-amber-300"></i>
-                  <span>032.862.4761</span>
-                </a>
-                <a href="mailto:candlet.official@gmail.com" className="flex items-center justify-end gap-2">
-                  <i className="ph-bold ph-envelope-simple text-sm text-amber-300"></i>
-                  <span>Gửi email</span>
-                </a>
-              </div>
-              <div className="mt-2.5 flex min-w-0 items-center gap-2 text-stone-400">
-                <i className="ph-bold ph-map-pin shrink-0 text-sm text-amber-300"></i>
-                <span className="truncate">{shopAddress || 'Địa chỉ cửa hàng đang được cập nhật'}</span>
-              </div>
-            </address>
-
-            <div className="flex items-center justify-between gap-3 pt-3.5">
-              <p className="text-[10px] text-stone-400">© 2026 Candlet Vietnam</p>
-              <div className="flex items-center gap-3 text-lg text-amber-200">
-                <a href="https://facebook.com" target="_blank" rel="noreferrer" aria-label="Facebook">
-                  <i className="ph ph-facebook-logo"></i>
-                </a>
-                <a href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram">
-                  <i className="ph ph-instagram-logo"></i>
-                </a>
-                <a href="https://tiktok.com" target="_blank" rel="noreferrer" aria-label="TikTok">
-                  <i className="ph ph-tiktok-logo"></i>
-                </a>
-              </div>
             </div>
           </div>
         </footer>
       )}
-
-      {/* BEGIN: MainFooter (Thiết kế sang trọng, ấm áp phong cách Atelier Nến Thủ Công) */}
-      <footer className="relative z-10 mt-auto hidden overflow-hidden bg-gradient-to-b from-[#2B0C10] via-[#21070A] to-[#150406] text-xs text-[#E8D9D5] lg:block" data-purpose="main-footer">
-        {/* Họa tiết quầng sáng vàng ấm nghệ thuật */}
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-10 w-80 h-80 bg-red-900/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        {/* 1. DẢI GIÁ TRỊ CAM KẾT THỦ CÔNG (TRUST & ARTISAN VALUES BAR) */}
-        <div className="border-b border-white/10 bg-black/20 backdrop-blur-xs">
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-10">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-
-              <div className="flex items-start gap-3.5 group">
-                <div className="w-10 h-10 rounded-xl bg-white/5 border border-amber-400/20 flex items-center justify-center shrink-0 text-amber-300 sm:group-hover:scale-110 sm:group-hover:border-amber-400/50 sm:group-hover:bg-amber-400/10 transition-all duration-300">
-                  <i className="ph-duotone ph-plant text-xl"></i>
-                </div>
-                <div>
-                  <h5 className="font-semibold text-white text-xs sm:text-[13px] tracking-wide mb-1">100% Sáp Thực Vật</h5>
-                  <p className="text-[11px] text-stone-400 leading-relaxed">Sáp đậu nành & sáp cọ tự nhiên, bấc cotton không chì, đốt sạch an toàn.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 group">
-                <div className="w-10 h-10 rounded-xl bg-white/5 border border-amber-400/20 flex items-center justify-center shrink-0 text-amber-300 sm:group-hover:scale-110 sm:group-hover:border-amber-400/50 sm:group-hover:bg-amber-400/10 transition-all duration-300">
-                  <i className="ph-duotone ph-envelope-open text-xl"></i>
-                </div>
-                <div>
-                  <h5 className="font-semibold text-white text-xs sm:text-[13px] tracking-wide mb-1">Thông Điệp Ẩn Độc Bản</h5>
-                  <p className="text-[11px] text-stone-400 leading-relaxed">Lời nhắn bí mật hiện dần sau khi thắp nến, lưu giữ kỷ niệm sâu sắc.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 group">
-                <div className="w-10 h-10 rounded-xl bg-white/5 border border-amber-400/20 flex items-center justify-center shrink-0 text-amber-300 sm:group-hover:scale-110 sm:group-hover:border-amber-400/50 sm:group-hover:bg-amber-400/10 transition-all duration-300">
-                  <i className="ph-duotone ph-drop text-xl"></i>
-                </div>
-                <div>
-                  <h5 className="font-semibold text-white text-xs sm:text-[13px] tracking-wide mb-1">Hương Thơm Trị Liệu</h5>
-                  <p className="text-[11px] text-stone-400 leading-relaxed">Tinh dầu thiên nhiên tinh khiết chuẩn IFRA, nuôi dưỡng tâm trí an yên.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5 group">
-                <div className="w-10 h-10 rounded-xl bg-white/5 border border-amber-400/20 flex items-center justify-center shrink-0 text-amber-300 sm:group-hover:scale-110 sm:group-hover:border-amber-400/50 sm:group-hover:bg-amber-400/10 transition-all duration-300">
-                  <i className="ph-duotone ph-gift text-xl"></i>
-                </div>
-                <div>
-                  <h5 className="font-semibold text-white text-xs sm:text-[13px] tracking-wide mb-1">Đóng Gói Quà Nghệ Thuật</h5>
-                  <p className="text-[11px] text-stone-400 leading-relaxed">Hộp quà vintage, tặng kèm diêm dài và thiệp viết tay theo yêu cầu.</p>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </div>
-
-        {/* 2. KHỐI THÔNG TIN CHÍNH (4 CỘT HIỆN ĐẠI & CHI TIẾT) */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-14 pb-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-white/10">
-
-            {/* Cột 1: Câu chuyện & Triết lý thương hiệu (lg:col-span-4) */}
-            <div className="lg:col-span-4 space-y-4">
-              <Link to="/" className="inline-flex items-center gap-3 group focus:outline-none">
-                <img
-                  src="/logo.png"
-                  alt="CandletShop"
-                  className="h-10 sm:h-11 w-auto object-contain brightness-0 invert opacity-95 sm:group-hover:opacity-100 transition-opacity"
-                />
-                <div className="flex flex-col">
-                  <span className="font-serif-display text-xl font-bold tracking-wider text-amber-100">CANDLETSHOP</span>
-                  <span className="text-[9px] uppercase tracking-[0.25em] text-amber-300/70 font-medium">Artisan Botanical Studio</span>
-                </div>
-              </Link>
-
-              <p className="text-[12px] sm:text-[12.5px] text-[#CBB9B4] leading-relaxed max-w-sm">
-                Candlet thắp lên sự bình yên qua những ngọn nến thơm thuần chay và nghệ thuật giấu thông điệp dưới tầng sáp đậu nành ấm áp. Mỗi tác phẩm là một lời sẻ chia chân thành gửi đến người trân quý.
-              </p>
-
-              {/* Huy hiệu cam kết thủ công */}
-              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10.5px] text-amber-200/90 font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
-                <span>Rót tay tỉ mỉ tại xưởng Sài Gòn</span>
-              </div>
-
-              {/* Thông tin hotline trực tiếp */}
-              <div className="pt-2 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-400/30 flex items-center justify-center text-amber-300">
-                  <i className="ph-bold ph-phone-call text-sm"></i>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase tracking-wider text-stone-400 block font-medium">Hotline tư vấn hương:</span>
-                  <a href="tel:0328624761" className="text-sm font-bold text-white sm:hover:text-amber-300 transition-colors font-mono">
-                    032.862.4761
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Cột 2: Cửa Hàng & Bộ Sưu Tập (lg:col-span-3) */}
-            <div className="lg:col-span-3 space-y-3.5">
-              <h4 className="font-serif-display text-base font-bold text-amber-100 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-4 h-px bg-amber-400/60"></span>
-                Bộ Sưu Tập Nến
-              </h4>
-              <ul className="space-y-2.5 text-[12px]">
-                <li>
-                  <Link to="/shop" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Nến Thông Điệp Ẩn Giấu</span>
-                    <span className="text-[9px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded font-bold uppercase ml-1">Signature</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/shop?tag=Mới" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Bộ Sưu Tập Mùa Đông (Winter)</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/shop" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Nến Ly Hổ Phách Cổ Điển</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/shop" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Tinh Dầu Tán Hương & Xịt Phòng</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/shop" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Phụ Kiện Chăm Sóc Nến (Kéo & Dập)</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/shop" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrow-right text-[10px] text-amber-400/60 sm:group-hover:translate-x-1 transition-transform"></i>
-                    <span>Hộp Quà Doanh Nghiệp & Đám Cưới</span>
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Cột 3: Hỗ Trợ Khách Hàng & Trải Nghiệm (lg:col-span-2) */}
-            <div className="lg:col-span-2 space-y-3.5">
-              <h4 className="font-serif-display text-base font-bold text-amber-100 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-4 h-px bg-amber-400/60"></span>
-                Chăm Sóc & Trợ Giúp
-              </h4>
-              <ul className="space-y-2.5 text-[12px]">
-                <li>
-                  <Link to="/order-lookup" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-receipt text-xs text-amber-400/60"></i>
-                    <span>Tra Cứu Đơn Hàng</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/guide" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-book-open text-xs text-amber-400/60"></i>
-                    <span>Cẩm Nang Chăm Sóc Nến</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/stories" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-article text-xs text-amber-400/60"></i>
-                    <span>Câu Chuyện & Blog Nến Thơm</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy-policy" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-shield-check text-xs text-amber-400/60"></i>
-                    <span>Chính Sách Quyền Riêng Tư</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/copyright-ownership" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-copyright text-xs text-amber-400/60"></i>
-                    <span>Quyền Sở Hữu & Tác Giả</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-arrows-clockwise text-xs text-amber-400/60"></i>
-                    <span>Chính Sách Đổi Trả 1 - 1</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-truck text-xs text-amber-400/60"></i>
-                    <span>Vận Chuyển Toàn Quốc</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/" className="text-stone-300 sm:hover:text-amber-200 transition-colors flex items-center gap-1.5 group">
-                    <i className="ph ph-question text-xs text-amber-400/60"></i>
-                    <span>Câu Hỏi Thường Gặp (FAQ)</span>
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            {/* Cột 4: Atelier & Kết Nối (lg:col-span-3) */}
-            <div className="lg:col-span-3 space-y-3.5">
-              <h4 className="font-serif-display text-base font-bold text-amber-100 uppercase tracking-widest flex items-center gap-2">
-                <span className="w-4 h-px bg-amber-400/60"></span>
-                Atelier & Ghé Thăm
-              </h4>
-              <div className="space-y-3 text-[12px] text-stone-300">
-                <div className="flex items-start gap-2.5">
-                  <i className="ph ph-map-pin text-amber-300 text-base mt-0.5 shrink-0"></i>
-                  <span>{shopAddress || 'Địa chỉ shop đang được cập nhật'}</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <i className="ph ph-envelope-simple text-amber-300 text-base shrink-0"></i>
-                  <a href="mailto:candlet.official@gmail.com" className="sm:hover:text-amber-200 transition-colors font-mono">
-                    candlet.official@gmail.com
-                  </a>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <i className="ph ph-clock text-amber-300 text-base shrink-0"></i>
-                  <span>Mở cửa: 09:00 - 21:00 (Thứ 2 - CN)</span>
-                </div>
-              </div>
-
-              {/* Phương thức thanh toán được hỗ trợ */}
-              <div className="pt-3 border-t border-white/10">
-                <span className="text-[10px] uppercase tracking-wider text-stone-400 block mb-2 font-medium">Thanh toán an toàn tiện lợi</span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-1 rounded bg-white/10 border border-white/15 text-[10px] font-mono text-amber-100">VietQR</span>
-                  <span className="px-2 py-1 rounded bg-white/10 border border-white/15 text-[10px] font-mono text-amber-100">MoMo</span>
-                  <span className="px-2 py-1 rounded bg-white/10 border border-white/15 text-[10px] font-mono text-amber-100">COD</span>
-                  <span className="px-2 py-1 rounded bg-white/10 border border-white/15 text-[10px] font-mono text-amber-100">Visa / Master</span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* 3. DÒNG BẢN QUYỀN & MẠNG XÃ HỘI (BOTTOM BAR) */}
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-stone-400 gap-4">
-            <div className="text-center sm:text-left">
-              © 2026 Candlet Vietnam. Bảo lưu mọi quyền. Nghệ thuật nến thơm chánh niệm & thông điệp cảm xúc.
-            </div>
-
-            {/* Các icon Mạng xã hội với hiệu ứng hover sang trọng */}
-            <div className="flex items-center space-x-3 text-lg">
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-amber-200/80 sm:hover:text-white sm:hover:bg-amber-500/20 sm:hover:border-amber-400/40 sm:hover:scale-110 transition-all"
-                title="Theo dõi Candlet trên Instagram"
-              >
-                <i className="ph ph-instagram-logo"></i>
-              </a>
-              <a
-                href="https://facebook.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-amber-200/80 sm:hover:text-white sm:hover:bg-amber-500/20 sm:hover:border-amber-400/40 sm:hover:scale-110 transition-all"
-                title="Theo dõi Candlet trên Facebook"
-              >
-                <i className="ph ph-facebook-logo"></i>
-              </a>
-              <a
-                href="https://tiktok.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-amber-200/80 sm:hover:text-white sm:hover:bg-amber-500/20 sm:hover:border-amber-400/40 sm:hover:scale-110 transition-all"
-                title="Theo dõi Candlet trên TikTok"
-              >
-                <i className="ph ph-tiktok-logo"></i>
-              </a>
-              <a
-                href="https://pinterest.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-amber-200/80 sm:hover:text-white sm:hover:bg-amber-500/20 sm:hover:border-amber-400/40 sm:hover:scale-110 transition-all"
-                title="Khám phá cảm hứng trên Pinterest"
-              >
-                <i className="ph ph-pinterest-logo"></i>
-              </a>
-
-              {/* Nút cuộn nhanh lên đầu trang */}
-              <button
-                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="w-8 h-8 rounded-full bg-amber-500/10 border border-amber-400/30 flex items-center justify-center text-amber-300 sm:hover:text-white sm:hover:bg-amber-500/30 sm:hover:scale-110 transition-all ml-2"
-                title="Cuộn lên đầu trang"
-              >
-                <i className="ph-bold ph-arrow-up text-xs"></i>
-              </button>
-            </div>
-          </div>
-
-        </div>
-      </footer>
 
       {/* 5. MOBILE BOTTOM NAVIGATION TAB BAR (Thanh điều hướng đáy) - Ẩn khi ở trang chi tiết sản phẩm / giỏ hàng / thanh toán */}
       {!isBottomNavHidden && (

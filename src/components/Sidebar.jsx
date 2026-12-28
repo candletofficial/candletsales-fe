@@ -105,6 +105,13 @@ const NAV_ITEMS = [
     label: 'Đơn hàng',
   },
   {
+    to: '/admin/batch-shipping',
+    icon: (
+      <span className="material-symbols-outlined text-[20px]">local_shipping</span>
+    ),
+    label: 'Giao hàng loạt',
+  },
+  {
     to: '/admin/messenger-bot',
     icon: (
       <span className="material-symbols-outlined text-[20px]">smart_toy</span>
@@ -236,6 +243,7 @@ const NAV_ICON_BY_PATH = {
   '/admin/dashboard': 'dashboard', '/admin/materials': 'package', '/admin/essential-oils': 'droplet',
   '/admin/imports': 'truck', '/admin/inventory-checks': 'checklist', '/admin/products': 'box',
   '/admin/custom-products': 'flask', '/admin/pos': 'store', '/admin/orders': 'receipt',
+  '/admin/batch-shipping': 'truck',
   '/admin/messenger-bot': 'message', '/admin/fund': 'wallet', '/admin/expenses': 'receipt',
   '/admin/ad-costs': 'chart', '/admin/coupons': 'tag', '/admin/posts': 'book',
   '/admin/custom-page': 'layout', '/admin/tools/label-mockup': 'box', '/admin/users': 'users',
@@ -379,14 +387,14 @@ export default function Sidebar({ isOpen, onClose }) {
               <div key={item.label}>
                 <button
                   onClick={() => toggleGroup(item.label)}
-                  className={`${linkClass(isChildActive)} ${isChildActive ? 'sidebar-link-active' : ''} w-[calc(100%_-_0.5rem)] text-left`}
+                  className={`${linkClass(!isOpen && isChildActive)} ${!isOpen && isChildActive ? 'sidebar-link-active' : isChildActive ? 'font-semibold text-[#18181b]' : ''} w-[calc(100%_-_0.5rem)] text-left`}
                 >
-                  <span className={`flex h-[17px] w-[17px] shrink-0 items-center justify-center transition ${isChildActive ? 'text-primary' : 'text-[#6b6b75] group-hover:text-[#18181b]'}`}>{navIcon(item, isChildActive)}</span>
+                  <span className={`flex h-[17px] w-[17px] shrink-0 items-center justify-center transition ${!isOpen && isChildActive ? 'text-primary' : isChildActive ? 'text-[#18181b]' : 'text-[#6b6b75] group-hover:text-[#18181b]'}`}>{navIcon(item, isChildActive)}</span>
                   <span className="flex-1">{item.label}</span>
                   <ChevronUp aria-hidden="true" className={`h-3 w-3 text-[#9ca3af] transition-transform ${isOpen ? '' : 'rotate-180'}`} strokeWidth={1.8} />
                 </button>
                 <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                  <div className="min-h-0 overflow-hidden"><div className="mb-1 ml-7 mt-1 space-y-1 border-l border-outline-variant pl-2">
+                  <div className="min-h-0 overflow-hidden"><div className="mb-1 ml-5 mt-1 space-y-0.5 border-l border-[#dfe2e6] pl-2.5">
                     {item.children.map(child => (
                       <NavLink
                         key={child.to}
@@ -394,10 +402,10 @@ export default function Sidebar({ isOpen, onClose }) {
                         onClick={onClose}
                         onContextMenu={event => showQuickAccessMenu(event, child)}
                         className={({ isActive }) =>
-                          `flex items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-[13px] font-normal transition-all ${
+                          `relative flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] transition-colors ${
                             isActive
-                            ? 'sidebar-link-active font-semibold'
-                              : 'text-on-surface-variant hover:bg-white/75 hover:text-on-surface'
+                              ? 'bg-primary/[.08] font-semibold text-primary before:absolute before:-left-[11px] before:top-1.5 before:bottom-1.5 before:w-[2px] before:rounded-full before:bg-primary'
+                              : 'font-medium text-[#52525b] hover:bg-black/[.035] hover:text-[#18181b]'
                           }`
                         }
                       >

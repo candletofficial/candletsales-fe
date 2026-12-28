@@ -4,6 +4,7 @@ export const orderService = {
   getOrders: () => api.get('/orders'),
   getOrder: (id) => api.get(`/orders/${id}`),
   getStatusReminders: () => api.get('/orders/status-reminders'),
+  updatePrintStatus: (data) => api.patch('/orders/print-status', data),
   createOrder: (data) => api.post('/orders', data),
   updateOrder: (id, data) => api.put(`/orders/${id}`, data),
   createTrackingLink: (id) => api.post(`/orders/${id}/tracking-link`),

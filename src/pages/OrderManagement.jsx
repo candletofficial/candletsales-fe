@@ -58,6 +58,18 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+const SOURCE_LABELS = { shopee: 'Shopee', tiktok: 'TikTok', website: 'Website', pos: 'POS Quầy', facebook: 'Facebook', instagram: 'Instagram', 'khác': 'Khác' };
+
+// Mô tả tiền đơn hàng sẽ vào quỹ nào (khớp resolveOrderRevenueAccount ở backend).
+const getPaymentDestination = (source, method) => {
+  if (method === 'transfer') {
+    if (source === 'website') return { fund: 'Quỹ Website', detail: 'Khách chuyển khoản, doanh thu vào quỹ Website sau khi được xác nhận đã thanh toán.' };
+    return { fund: 'Tài sản chung', detail: `Khách chuyển khoản trực tiếp cho shop, doanh thu tính vào Tài sản chung (đơn ${SOURCE_LABELS[source] || source}).` };
+  }
+  if (source === 'pos') return { fund: 'Quỹ POS', detail: 'Thu tiền mặt tại quầy, doanh thu vào quỹ POS.' };
+  return { fund: 'Quỹ COD của đơn vị vận chuyển', detail: `Shipper thu hộ rồi đối soát. Tiền về quỹ COD của hãng vận chuyển đã bật; nếu hãng chưa bật quỹ COD thì vào Tài sản chung (đơn ${SOURCE_LABELS[source] || source}).` };
+};
+
 // Bộ lọc trạng thái thông minh: chỉ áp dụng cho đơn website hoặc đơn có link theo dõi.
 const SMART_STATUS_STALE_MS = 24 * 60 * 60 * 1000;
 const SMART_STATUS_ACTIVE = ['pending', 'confirmed', 'shipping', 'returning'];
@@ -114,7 +126,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
     }
     return today();
   });
-  const [source, setSource] = useState(order?.source || 'shopee');
+  const [source, setSource] = useState(order?.source || '');
   const [deliveryStatus, setDeliveryStatus] = useState(order?.delivery_status || (order?.source === 'website' ? 'pending' : 'delivered'));
   const [statusSaving, setStatusSaving] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
@@ -149,7 +161,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
   const [customerName, setCustomerName] = useState(order?.customer_name || '');
   const [customerPhone, setCustomerPhone] = useState(order?.customer_phone || '');
   const [customerAddress, setCustomerAddress] = useState(order?.customer_address || '');
-  const [paymentMethod, setPaymentMethod] = useState(order?.payment_method || 'cash');
+  const [paymentMethod, setPaymentMethod] = useState(order?.payment_method || '');
   const [shippingMethod, setShippingMethod] = useState(order?.shippingMethod || 'standard');
   const savedCarrierId = inferLegacyCarrier(order);
   const savedCarrier = getShippingCarrier(savedCarrierId);
@@ -461,6 +473,11 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
     if (loading || statusRequestRef.current) return;
     setCreateTracking(withTracking);
     if (!isSeeding && items.length === 0) { setError('Vui lòng thêm ít nhất 1 sản phẩm'); return; }
+    if (!source) { setError('Vui lòng chọn kênh bán hàng'); return; }
+    if (canEditCustomer && !['shopee', 'tiktok'].includes(source) && !isSeeding && !isReplacement && !paymentMethod) {
+      setError('Vui lòng chọn hình thức thanh toán');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
@@ -492,7 +509,7 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
         customer_phone: canEditCustomer ? customerPhone : undefined,
         customer_address: canEditCustomer ? customerAddress : undefined,
         custom_group: customGroup,
-        payment_method: canEditCustomer ? paymentMethod : undefined,
+        payment_method: canEditCustomer ? (paymentMethod || 'cash') : undefined,
         shippingMethod, 
         delivery_status: managesDelivery ? deliveryStatus : undefined,
         cancelled_reason: (managesDelivery && deliveryStatus === 'cancelled') ? cancelReason : undefined,
@@ -1160,27 +1177,47 @@ function OrderModal({ order, products, onClose, onSave, onDelete, onMarkReturn, 
                       />
                     </div>
 
-                    {!['shopee', 'tiktok'].includes(source) ? (
+                    {!source ? (
+                      <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 px-3 py-2.5">
+                        <span className="material-symbols-outlined text-[18px] text-stone-400">info</span>
+                        <p className="text-[11.5px] text-stone-500">Chọn kênh bán hàng ở trên để chọn hình thức thanh toán.</p>
+                      </div>
+                    ) : !['shopee', 'tiktok'].includes(source) ? (
                     <div>
-                      <label className="block text-[11.5px] font-bold text-stone-600 mb-1.5">Hình thức thanh toán</label>
+                      <label className="block text-[11.5px] font-bold text-stone-600 mb-1.5">Hình thức thanh toán *</label>
                       <div className="grid grid-cols-2 gap-2">
                         {[
-                          { id: 'cash', label: 'COD (Tiền mặt)', icon: 'payments' },
+                          { id: 'cash', label: source === 'pos' ? 'Tiền mặt (Tại quầy)' : 'COD (Tiền mặt)', icon: 'payments' },
                           { id: 'transfer', label: 'Chuyển khoản (CK)', icon: 'account_balance' },
                         ].map(pm => (
-                          <button
-                            key={pm.id}
-                            type="button"
-                            onClick={() => setPaymentMethod(pm.id)}
-                            className={`p-2 rounded-xl border text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                              paymentMethod === pm.id
-                                ? 'bg-blue-50/80 border-blue-300 text-blue-900 shadow-2xs'
-                                : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-white'
-                            }`}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">{pm.icon}</span>
-                            {pm.label}
-                          </button>
+                          <div key={pm.id} className="group relative">
+                            <button
+                              type="button"
+                              onClick={() => setPaymentMethod(pm.id)}
+                              aria-describedby={`payment-tip-${pm.id}`}
+                              className={`w-full p-2.5 rounded-xl border text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                paymentMethod === pm.id
+                                  ? 'bg-blue-50/80 border-blue-300 text-blue-900 shadow-2xs'
+                                  : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-white'
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[16px]">{pm.icon}</span>
+                              {pm.label}
+                              <span className="material-symbols-outlined text-[14px] text-stone-400">info</span>
+                            </button>
+                            <div
+                              id={`payment-tip-${pm.id}`}
+                              role="tooltip"
+                              className="pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-2 w-64 -translate-x-1/2 rounded-xl bg-stone-900 px-3 py-2.5 text-left opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                            >
+                              <p className="flex items-center gap-1 text-[11px] font-extrabold text-amber-300">
+                                <span className="material-symbols-outlined text-[14px]">account_balance_wallet</span>
+                                Tiền về: {getPaymentDestination(source, pm.id).fund}
+                              </p>
+                              <p className="mt-1 text-[10.5px] font-medium leading-relaxed text-stone-100">{getPaymentDestination(source, pm.id).detail}</p>
+                              <span className="absolute left-1/2 top-full -mt-1 size-2 -translate-x-1/2 rotate-45 bg-stone-900" />
+                            </div>
+                          </div>
                         ))}
                       </div>
                     </div>

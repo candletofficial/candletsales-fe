@@ -10,6 +10,8 @@ export const SHIPPING_CARRIERS = [
   { id: 'ninjavan', name: 'Ninja Van', shortName: 'Ninja Van', color: '#B91C1C', logo: '/carriers/ninjavan.png', trackingUrl: (code) => `https://www.ninjavan.co/vi-vn/tracking?id=${encode(code)}` },
   { id: 'ahamove', name: 'Ahamove', shortName: 'Ahamove', color: '#F97316', logo: '/carriers/ahamove.png' },
   { id: 'grab', name: 'GrabExpress', shortName: 'Grab', color: '#00B14F', logo: '/carriers/grab.png' },
+  { id: 'xanh_sm', name: 'Green SM (Xanh SM)', shortName: 'Green SM', color: '#00BFA5' },
+  { id: 'be', name: 'Be Delivery', shortName: 'Be', color: '#F59E0B' },
   { id: 'other', name: 'Đơn vị khác', shortName: 'Vận chuyển', color: '#57534E' },
 ];
 
@@ -36,8 +38,28 @@ export const getFundAccountLabel = (accountId) => {
   return carrier ? `${carrier.shortName} COD` : String(accountId || '');
 };
 
+export const mapCarrierNameToId = (rawName) => {
+  const text = String(rawName || '').trim().toLowerCase();
+  if (!text) return '';
+  if (SHIPPING_CARRIERS.some((c) => c.id === text)) return text;
+  if (/spx|shopee[\s_-]*express/.test(text)) return 'spx';
+  if (/ghn|giao h[àa]ng nhanh/.test(text)) return 'ghn';
+  if (/ghtk|ti[ếe]t ki[ệe]m/.test(text)) return 'ghtk';
+  if (/vtp|viettel/.test(text)) return 'viettel_post';
+  if (/vnpost|vietnam\s*post|b[ưưu]\s*[đd]i[ệe]n/.test(text)) return 'vnpost';
+  if (/j&t|jnt/.test(text)) return 'jnt';
+  if (/ninja/.test(text)) return 'ninjavan';
+  if (/ahamove/.test(text)) return 'ahamove';
+  if (/grab/.test(text)) return 'grab';
+  if (/green\s*sm|xanh\s*sm|gsm/.test(text)) return 'xanh_sm';
+  if (/^be(\s|$)/.test(text)) return 'be';
+  return 'other';
+};
+
 export const inferLegacyCarrier = (order) => {
-  if (order?.shipping_carrier) return order.shipping_carrier;
+  if (order?.shipping_carrier) return mapCarrierNameToId(order.shipping_carrier);
+  const pancakeCarrier = order?.pancake_details?.carrier || order?.carrier;
+  if (pancakeCarrier) return mapCarrierNameToId(pancakeCarrier);
   const value = String(order?.tracking_number || order?.orderId || '');
   return /^SPX(?:VN)?/i.test(value) ? 'spx' : '';
 };

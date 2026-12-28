@@ -713,7 +713,7 @@ export default function ShopPage() {
                         </h3>
                       </Link>
 
-                      {/* Hàng 5 sao vàng tươi + số lượt đánh giá */}
+                      {/* Hàng 5 sao vàng tươi */}
                       <div className="mt-1.5 flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <i
@@ -723,9 +723,6 @@ export default function ShopPage() {
                             }`}
                           />
                         ))}
-                        <span className="ml-1 text-[11px] text-stone-400">
-                          ({product.reviewCount || 0})
-                        </span>
                       </div>
 
                       {/* Hàng đáy: Giá & giá gốc cùng dòng + nút giỏ hàng tròn nhẹ */}

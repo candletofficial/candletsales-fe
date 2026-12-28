@@ -12,6 +12,7 @@ import MaterialManagement from './pages/MaterialManagement';
 import EssentialOilManagement from './pages/EssentialOilManagement';
 import ProductManagement from './pages/ProductManagement';
 import OrderManagement from './pages/OrderManagement';
+import BatchShippingManagement from './pages/BatchShippingManagement';
 import AdCostManagement from './pages/AdCostManagement';
 import ImportManagement from './pages/ImportManagement';
 import InventoryCheckManagement from './pages/InventoryCheckManagement';
@@ -76,6 +77,7 @@ export default function App() {
           <Route path="/admin/inventory-checks" element={<ProtectedRoute><InventoryCheckManagement /></ProtectedRoute>} />
           <Route path="/admin/products" element={<ProtectedRoute><ProductManagement /></ProtectedRoute>} />
           <Route path="/admin/orders" element={<ProtectedRoute><OrderManagement /></ProtectedRoute>} />
+          <Route path="/admin/batch-shipping" element={<ProtectedRoute><BatchShippingManagement /></ProtectedRoute>} />
           <Route path="/admin/pos" element={<ProtectedRoute><POS /></ProtectedRoute>} />
           <Route path="/admin/ad-costs" element={<ProtectedRoute><AdCostManagement /></ProtectedRoute>} />
           <Route path="/admin/coupons" element={<ProtectedRoute><CouponManagement /></ProtectedRoute>} />
