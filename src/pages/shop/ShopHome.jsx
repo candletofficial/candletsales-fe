@@ -1,9 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useWishlist } from '../../hooks/useWishlist';
 import { shopService } from '../../services/shopService';
-import NewsletterCanvas from '../../components/NewsletterCanvas';
 import CandleAtmosphereCanvas from '../../components/CandleAtmosphereCanvas';
 import { resolveTagColor } from '../../utils/productTagUtils';
 import { getImageUrl } from '../../utils/imageUtils';
@@ -11,45 +10,78 @@ import { shippingDiscountLabel, shippingDiscountConditions } from '../../utils/c
 import systemConfigService from '../../services/systemConfigService';
 import { CUSTOM_PAGE_CONFIG_KEY, defaultCustomPageConfig, mergeCustomPageConfig } from './customPageConfig';
 
-const AROMA_MARQUEE_ITEMS = [
-  '100% Sáp Thực Vật Hữu Cơ',
-  'Rót Tay Thủ Công Tại Việt Nam',
-  'Thông Điệp Ẩn Sau Ngọn Nến',
-  '0% Muội Than & Paraffin',
-  'Tinh Dầu Trị Liệu Thuần Khiết',
-  'Quà Tặng Cảm Xúc Tinh Tế',
+const RITUAL_STEPS = [
+  {
+    no: '01',
+    title: 'Nguyên liệu thực vật thuần khiết',
+    desc: '100% sáp đậu nành và sáp ong tự nhiên kết hợp bấc cotton không lõi chì, cháy đều êm ái và hạn chế tối đa muội than.',
+  },
+  {
+    no: '02',
+    title: 'Ba tầng hương chuyển nhịp tự nhiên',
+    desc: 'Tinh dầu tuyển chọn hòa quyện theo từng độ cháy — mở đầu nhẹ nhàng, êm dịu ở tầng giữa và lưu lại dư âm ấm áp trong phòng.',
+  },
+  {
+    no: '03',
+    title: 'Gọn đẹp cho không gian & quà tặng',
+    desc: 'Hũ thủy tinh chịu nhiệt kèm nắp gỗ tối giản, dễ bày trí tại phòng ngủ, bàn làm việc hoặc chuẩn bị làm quà tặng dịp đặc biệt.',
+  },
+];
+
+const WHOLESALE_LINES = [
+  {
+    title: 'Nến Custom Doanh Nghiệp',
+    desc: 'Tùy chọn cốc thủy tinh, nắp gỗ, mùi hương & tem nhận diện riêng.',
+    price: 'Từ 85.000đ · Nhận từ 10 hũ',
+    to: '/custom-candles',
+    image: '/custom-catalogue/official/cup-amber.webp',
+  },
+  {
+    title: 'Sáp Thơm Treo Phòng Sunflower',
+    desc: 'Hoa hướng dương nổi trên thẻ giấy 10 × 15 cm, hương hoa ấm nhẹ.',
+    price: 'Lẻ 34.000đ · Sỉ từ 15.000đ',
+    to: '/sunflower-wax',
+    image: '/quotes/sunflower/sunflower-1.png',
+  },
+  {
+    title: 'Nến Thơm Tạo Hình Hoa',
+    desc: 'Năm mẫu hoa thủ công (Mẫu đơn, Tulip, Cúc, Hồng), không que & kèm que.',
+    price: 'Lẻ & Sỉ từ 12.000đ',
+    to: '/flower-candles',
+    image: '/quotes/flower-candles/flower-1.png',
+  },
+];
+
+const CATEGORY_TABS = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'bestseller', label: 'Bán chạy' },
+  { id: 'scented', label: 'Nến thơm' },
+  { id: 'gift', label: 'Set quà tặng' },
 ];
 
 export default function ShopHome() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toggleWishlist, isInWishlist } = useWishlist();
+
   const [products, setProducts] = useState([]);
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hoveredCardIdx, setHoveredCardIdx] = useState(null);
   const [copiedCouponId, setCopiedCouponId] = useState(null);
   const [activeMobileCoupon, setActiveMobileCoupon] = useState(0);
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
-  const [customPageConfig, setCustomPageConfig] = useState(defaultCustomPageConfig);
   const couponTouchStartX = useRef(null);
   const couponTouchDeltaX = useRef(0);
   const isVoucherPausedRef = useRef(false);
   const scrollBarRef = useRef(null);
   const heroParallaxImgRef = useRef(null);
-  const storySectionRef = useRef(null);
-  const storyCardLeftRef = useRef(null);
-  const storyCardRightRef = useRef(null);
-
-  // Hiệu ứng quầng ánh nến ấm theo con trỏ chuột cho các thẻ editorial lớn trên desktop
-  const handleSpotlightMove = useCallback((e) => {
-    if (window.innerWidth < 1024) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
-  }, []);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
+  const [customPageConfig, setCustomPageConfig] = useState(defaultCustomPageConfig);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterSubmitted, setNewsletterSubmitted] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       try {
         const [prodRes, couponRes, customConfigRes] = await Promise.allSettled([
@@ -58,9 +90,11 @@ export default function ShopHome() {
           systemConfigService.getConfig(CUSTOM_PAGE_CONFIG_KEY),
         ]);
 
+        if (!active) return;
+
         if (prodRes.status === 'fulfilled') {
           const data = prodRes.value;
-          if (data && data.data) {
+          if (data && Array.isArray(data.data)) {
             setProducts(data.data);
           } else if (Array.isArray(data)) {
             setProducts(data);
@@ -69,7 +103,7 @@ export default function ShopHome() {
 
         if (couponRes.status === 'fulfilled') {
           const cData = couponRes.value;
-          if (cData && cData.data && Array.isArray(cData.data)) {
+          if (cData && Array.isArray(cData.data)) {
             setCoupons(cData.data);
           } else if (Array.isArray(cData)) {
             setCoupons(cData);
@@ -80,20 +114,21 @@ export default function ShopHome() {
           setCustomPageConfig(mergeCustomPageConfig(customConfigRes.value?.data?.value));
         }
       } catch (error) {
-        console.error("Lỗi khi tải dữ liệu trang chủ:", error);
+        console.error('Lỗi khi tải dữ liệu trang chủ:', error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchData();
+    return () => {
+      active = false;
+    };
   }, [user?._id]);
 
-  // Reveal each block once, slightly before it enters the viewport.
+  // Reveal observer cho các hiệu ứng của phần Hero & Voucher gốc
   useEffect(() => {
-    const selector =
-      '.reveal-on-scroll, .reveal-from-left, .reveal-from-right, .voucher-stage-reveal';
+    const selector = '.reveal-on-scroll, .reveal-from-left, .reveal-from-right, .voucher-stage-reveal';
     const elements = document.querySelectorAll(selector);
-
     const observer = new IntersectionObserver(
       (entries, obs) => {
         entries.forEach((entry) => {
@@ -103,68 +138,36 @@ export default function ShopHome() {
           }
         });
       },
-      {
-        threshold: 0.01,
-        rootMargin: '0px 0px 12% 0px',
-      }
+      { threshold: 0.01, rootMargin: '0px 0px 12% 0px' }
     );
-
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [products, coupons, loading]);
 
-  // Thanh tiến trình ánh nến & Scroll-Linked Parallax 60fps (không re-render React)
+  // Thanh tiến trình cuộn & parallax cho ảnh Hero desktop
   useEffect(() => {
     let rafId = null;
-
     const updateScrollEffects = () => {
       rafId = null;
       const scrollY = window.scrollY || 0;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const progress = docHeight > 0 ? Math.min(1, Math.max(0, scrollY / docHeight)) : 0;
-      const isDesktop = window.innerWidth >= 1024;
-      let storyShift = null;
-
-      // Read layout before applying transforms to avoid a forced synchronous reflow.
-      if (isDesktop && storySectionRef.current && storyCardLeftRef.current && storyCardRightRef.current) {
-        const rect = storySectionRef.current.getBoundingClientRect();
-        const vh = window.innerHeight || 800;
-        if (rect.top < vh && rect.bottom > 0) {
-          const centerProgress = (vh - rect.top) / (vh + rect.height) - 0.5;
-          storyShift = Math.max(-22, Math.min(22, centerProgress * 44));
-        }
-      }
-
       if (scrollBarRef.current) {
         scrollBarRef.current.style.transform = `scaleX(${progress})`;
       }
-
-      if (isDesktop) {
-        if (heroParallaxImgRef.current && scrollY < 900) {
-          const heroOffset = Math.min(36, scrollY * 0.06);
-          heroParallaxImgRef.current.style.transform = `translate3d(0, ${heroOffset}px, 0)`;
-        }
-
-        if (storyShift !== null) {
-          storyCardLeftRef.current.style.transform = `translate3d(0, ${-storyShift}px, 0)`;
-          storyCardRightRef.current.style.transform = `translate3d(0, ${32 + storyShift}px, 0)`;
-        }
-      } else {
-        if (storyCardLeftRef.current) storyCardLeftRef.current.style.transform = '';
-        if (storyCardRightRef.current) storyCardRightRef.current.style.transform = '';
+      if (window.innerWidth >= 1024 && heroParallaxImgRef.current && scrollY < 900) {
+        const heroOffset = Math.min(36, scrollY * 0.06);
+        heroParallaxImgRef.current.style.transform = `translate3d(0, ${heroOffset}px, 0)`;
+      } else if (heroParallaxImgRef.current) {
+        heroParallaxImgRef.current.style.transform = '';
       }
     };
-
     const onScroll = () => {
-      if (!rafId) {
-        rafId = requestAnimationFrame(updateScrollEffects);
-      }
+      if (!rafId) rafId = requestAnimationFrame(updateScrollEffects);
     };
-
     updateScrollEffects();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
-
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
@@ -188,18 +191,17 @@ export default function ShopHome() {
     }, 2200);
   };
 
-  const submitNewsletter = (e) => {
+  const handleNewsletterSubmit = (e) => {
     e.preventDefault();
-    alert('Cảm ơn bạn đã đăng ký! Mã giảm giá 15% đã được gửi đến email của bạn.');
-    e.target.reset();
+    if (!newsletterEmail.trim()) return;
+    setNewsletterSubmitted(true);
+    setNewsletterEmail('');
   };
 
   const formatCouponValue = (coupon) => {
     if (!coupon) return '';
     if (coupon.type === 'freeship') return shippingDiscountLabel(coupon).toUpperCase();
-    if (coupon.type === 'percent') {
-      return `GIẢM ${coupon.value}%`;
-    }
+    if (coupon.type === 'percent') return `GIẢM ${coupon.value}%`;
     return `GIẢM ${new Intl.NumberFormat('vi-VN').format(coupon.value)}đ`;
   };
 
@@ -213,8 +215,8 @@ export default function ShopHome() {
     }
   };
 
-  // Chuẩn bị danh sách hiển thị tối đa 2 voucher thực tế từ cửa hàng
-  const displayCoupons = (() => {
+  // Tối đa 2 mã ưu đãi thực tế từ cửa hàng
+  const displayCoupons = useMemo(() => {
     const list = [...coupons];
     list.sort((a, b) => (b.type === 'percent' ? 1 : 0) - (a.type === 'percent' ? 1 : 0));
 
@@ -224,29 +226,28 @@ export default function ShopHome() {
       {
         _id: 'sample-1',
         code: 'CANDLELOVE10',
-        name: 'Ưu Đãi Người Mới',
+        name: 'Ưu đãi dành cho đơn đầu tiên',
         type: 'percent',
         value: 10,
         max_discount: 30000,
         end_date: '2026-10-09T10:00:00.000Z',
-        special_condition: 'Áp dụng mọi dòng nến thơm'
+        special_condition: 'Áp dụng mọi dòng nến thơm thủ công',
       },
       {
         _id: 'sample-2',
         code: 'WINTER2026',
-        name: 'Giảm Giá Mùa Đông',
+        name: 'Ưu đãi đặt trực tuyến',
         type: 'fixed',
         value: 10000,
         end_date: '2026-10-09T03:00:00.000Z',
-        special_condition: 'Độc quyền đơn hàng website'
-      }
+        special_condition: 'Áp dụng cho đơn hàng đặt tại website',
+      },
     ];
-  })();
+  }, [coupons]);
 
   const primaryCoupon = displayCoupons[0];
   const secondaryCoupon = displayCoupons[1] || displayCoupons[0];
 
-  // Tự động chuyển mã ưu đãi trên mobile sau mỗi 4.5 giây (tạm dừng khi đang chạm hoặc vừa sao chép)
   useEffect(() => {
     if (displayCoupons.length < 2) return;
     const timer = setInterval(() => {
@@ -271,8 +272,7 @@ export default function ShopHome() {
   const handleVoucherTouchEnd = () => {
     if (couponTouchStartX.current === null) return;
     const delta = couponTouchDeltaX.current;
-    const threshold = 40;
-    if (Math.abs(delta) >= threshold && displayCoupons.length >= 2) {
+    if (Math.abs(delta) >= 40 && displayCoupons.length >= 2) {
       setActiveMobileCoupon((prev) =>
         delta < 0
           ? (prev + 1) % displayCoupons.length
@@ -286,8 +286,37 @@ export default function ShopHome() {
     }, 1500);
   };
 
+  const filteredProducts = useMemo(() => {
+    return products
+      .filter((product) => {
+        if (selectedCategoryFilter === 'all') return true;
+        if (selectedCategoryFilter === 'bestseller') {
+          return (
+            (product.tag &&
+              (product.tag.toLowerCase().includes('bán chạy') ||
+                product.tag.toLowerCase().includes('hot') ||
+                product.tag.toLowerCase().includes('best'))) ||
+            Number(product.avgRating) >= 4.8
+          );
+        }
+        if (selectedCategoryFilter === 'scented') {
+          const category = typeof product.category === 'string' ? product.category : product.category?.name;
+          return !category || category.toLowerCase().includes('nến');
+        }
+        if (selectedCategoryFilter === 'gift') {
+          return (
+            product.name?.toLowerCase().includes('quà') ||
+            product.name?.toLowerCase().includes('set') ||
+            product.category?.name?.toLowerCase().includes('quà')
+          );
+        }
+        return true;
+      })
+      .slice(0, 4);
+  }, [products, selectedCategoryFilter]);
+
   return (
-    <>
+    <div className="bg-brand-cream text-brand-charcoal">
       {/* Thanh tiến trình ánh nến siêu mảnh trên cùng màn hình */}
       <div
         ref={scrollBarRef}
@@ -480,240 +509,235 @@ export default function ShopHome() {
         </div>
       </section>
 
-      {/* Dịch vụ custom và quà tặng doanh nghiệp */}
-      <section className="relative overflow-hidden border-b border-brand-sand/70 bg-brand-cream text-brand-charcoal" data-purpose="corporate-custom-intro">
-        <div className="absolute -right-32 -top-44 h-[30rem] w-[30rem] rounded-full bg-brand-terracotta/10 blur-3xl" />
-        <div className="absolute -bottom-48 left-1/4 h-80 w-80 rounded-full bg-brand-gold/10 blur-3xl" />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.12fr_.88fr] lg:items-end lg:gap-20 lg:py-24">
-          <div className="reveal-from-left">
-            <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-[.22em] text-brand-terracotta sm:text-[10px]"><span className="h-px w-9 bg-brand-terracotta" /> Candlet Custom Studio</div>
-            <h2 className="mt-5 max-w-3xl font-serif-display text-4xl font-normal leading-[1.08] text-brand-burgundy sm:text-6xl">Một chiếc nến,<br /><span className="italic text-brand-terracotta">mang dấu ấn của bạn</span></h2>
-            <p className="mt-6 max-w-2xl text-sm leading-7 text-brand-muted sm:text-base sm:leading-8">Dành cho doanh nghiệp, hộ kinh doanh, sự kiện và quà tặng. Bạn tự chọn cốc, nắp, mùi hương, nhãn thương hiệu và quy cách đóng gói; Candlet hỗ trợ hoàn thiện từ thiết kế đến sản xuất.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/custom-candles" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand-burgundy px-6 text-[11px] font-black uppercase tracking-wider text-white transition hover:-translate-y-0.5 hover:bg-brand-deepWine">Xem catalogue & bảng giá <i className="ph-bold ph-arrow-right" /></Link>
-              <a href={customPageConfig.contact.zaloUrl || `https://zalo.me/${customPageConfig.contact.zaloPhone}`} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-brand-burgundy/30 bg-white/50 px-6 text-[11px] font-bold uppercase tracking-wider text-brand-burgundy transition hover:border-brand-burgundy hover:bg-white"><i className="ph-bold ph-chat-circle-dots text-base" /> Nhận tư vấn</a>
-            </div>
-          </div>
-
-          <div className="reveal-from-right grid grid-cols-2 border-y border-brand-sand">
-            {[
-              ['10+', 'Số lượng tối thiểu', 'Linh hoạt cho đơn thử nghiệm'],
-              [String(customPageConfig.scents.length), 'Mùi hương', 'Nhiều nhóm hương để lựa chọn'],
-              [String(customPageConfig.cups.length).padStart(2, '0'), 'Màu cốc', 'Có thể yêu cầu màu riêng'],
-              ['85K', 'Giá tham khảo từ', 'Cốc 200 ml · nhãn cơ bản'],
-            ].map(([value, label, note], index) => (
-              <div key={label} className={`py-6 ${index % 2 ? 'border-l border-brand-sand pl-5 sm:pl-8' : 'pr-5 sm:pr-8'} ${index < 2 ? 'border-b border-brand-sand' : ''}`}>
-                <p className="text-2xl font-black tracking-tight text-brand-terracotta sm:text-3xl">{value}</p>
-                <p className="mt-2 text-[10px] font-black uppercase tracking-[.14em] text-brand-burgundy">{label}</p>
-                <p className="mt-1.5 text-[10px] leading-4 text-brand-muted sm:text-xs sm:leading-5">{note}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Dải Ruy-Băng Hương Thơm Chuyển Động Thanh Lịch (Editorial Marquee Ribbon) */}
-      <div
-        aria-hidden="true"
-        className="aroma-marquee-wrapper dashed-grid-border relative overflow-hidden border-b border-dashed bg-brand-warmIvory/75 py-2.5 sm:py-3 select-none"
+      {/* 2. BỘ SƯU TẬP NỔI BẬT — Đưa sản phẩm thật lên ngay dưới Hero */}
+      <section
+        className="border-b border-brand-sand/80 bg-brand-cream py-14 sm:py-20"
+        data-purpose="product-collection"
+        id="collection"
       >
-        <div className="aroma-marquee-track items-center">
-          {[0, 1].map((dupIdx) => (
-            <div key={dupIdx} className="flex shrink-0 items-center">
-              {AROMA_MARQUEE_ITEMS.map((item, idx) => (
-                <span
-                  key={`${dupIdx}-${idx}`}
-                  className="inline-flex items-center gap-6 px-6 font-mono text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-burgundy/80"
-                >
-                  <span>{item}</span>
-                  <span className="text-amber-600/80 text-xs">✦</span>
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* BEGIN: MindfulnessFeaturesSection */}
-      <section className="dashed-grid-border relative overflow-hidden border-b-8 border-stone-100 bg-white py-10 sm:border-b sm:border-dashed sm:bg-brand-cream sm:py-24" data-purpose="mindfulness-philosophy">
-        {/* Subtle background ambient blur for organic artisan warmth */}
-        <div className="absolute top-1/4 -left-20 w-80 h-80 rounded-full bg-amber-200/20 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-10 -right-20 w-96 h-96 rounded-full bg-rose-200/15 blur-3xl pointer-events-none"></div>
-
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 relative z-10">
-          {/* Editorial Asymmetric Header */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-10 sm:mb-16">
-            <div className="lg:col-span-7 reveal-on-scroll">
-              <div className="mb-3 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-stone-700 sm:mb-5 sm:rounded-full sm:border sm:border-stone-300/60 sm:bg-stone-200/60 sm:px-3 sm:py-1 sm:text-[11px] sm:tracking-[0.2em]">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                Triết Lý Nến Thơm & Chánh Niệm
-              </div>
-              <h2 className="font-serif-display text-3xl sm:text-5xl lg:text-6xl text-brand-charcoal tracking-tight font-normal leading-[1.15]">
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner">Khoảnh khắc chánh niệm</span>
-                </span>
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner reveal-delay-200 italic font-light text-stone-600">trong từng nhịp thở</span>
-                </span>
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="flex flex-col gap-5 border-b border-brand-sand/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-brand-terracotta">
+                Bộ sưu tập hiện có
+              </p>
+              <h2 className="mt-2 font-serif-display text-3xl font-normal text-brand-charcoal sm:text-5xl">
+                Mùi hương được yêu thích
               </h2>
             </div>
 
-            <div className="lg:col-span-5 reveal-from-right reveal-delay-200 lg:pb-2">
-              <p className="text-stone-600 text-xs sm:text-base leading-relaxed mb-4 sm:mb-6 font-normal">
-                Mỗi ngọn nến thủ công tại Candlet không đơn thuần chỉ để thắp sáng, mà còn tạo nên một khoảng lặng kéo bạn về với hiện tại — vỗ về tâm trí bằng hương thơm dịu dàng và ánh lửa ấm áp.
-              </p>
-              <div className="flex items-center gap-6">
-                <a
-                  href="#story"
-                  className="group inline-flex items-center gap-2.5 text-xs font-semibold tracking-widest uppercase text-brand-burgundy sm:hover:text-amber-900 transition-colors pb-1 border-b-2 border-brand-burgundy/30 sm:hover:border-amber-900"
-                >
-                  <span>Khám phá câu chuyện Candlet</span>
-                  <i className="ph-bold ph-arrow-right text-sm transition-transform duration-300 sm:group-hover:translate-x-1.5"></i>
-                </a>
-              </div>
-            </div>
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-2 self-start border-b border-brand-charcoal pb-1 text-xs font-semibold uppercase tracking-[0.14em] text-brand-charcoal transition-colors hover:border-brand-burgundy hover:text-brand-burgundy sm:self-end"
+            >
+              <span>Xem tất cả sản phẩm</span>
+              <i className="ph-bold ph-arrow-right text-xs" />
+            </Link>
           </div>
 
-          {/* Asymmetric Bento Layout (1 Hero Feature Card + 2 Stacked Specialty Cards) */}
-          <div className="grid grid-cols-1 items-stretch divide-y divide-stone-200 lg:grid-cols-12 lg:gap-8 lg:divide-y-0">
-            {/* Card 01: Hero Feature Spotlight (Pure Botanical Wax & Aromatherapy) */}
-            <div
-              onMouseMove={handleSpotlightMove}
-              className="spotlight-card card-hover-lift group reveal-on-scroll reveal-delay-100 relative flex flex-col justify-between overflow-hidden py-7 lg:col-span-7 lg:rounded-3xl lg:border lg:border-stone-200/80 lg:bg-white/85 lg:p-12 lg:pb-12 lg:shadow-xs lg:backdrop-blur-xs lg:hover:border-emerald-600/40"
-            >
-              {/* Background Artful Number Watermark */}
-              <span className="absolute -top-3 right-3 font-serif-display text-6xl sm:text-9xl font-light text-stone-200/50 select-none sm:group-hover:text-emerald-950/10 transition-colors pointer-events-none">
-                01
-              </span>
+          {/* Thanh lọc danh mục tinh giản — không icon thừa */}
+          <div className="halloween-category-filters no-scrollbar -mx-4 mt-5 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            {CATEGORY_TABS.map((cat) => {
+              const isSelected = selectedCategoryFilter === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategoryFilter(cat.id)}
+                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${isSelected
+                    ? 'bg-brand-charcoal text-white'
+                    : 'border border-brand-sand bg-white/70 text-stone-600 hover:border-stone-400 hover:text-brand-charcoal'
+                    }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
 
-              <div>
-                {/* Header Badge */}
-                <div className="flex items-center gap-3 mb-4 sm:mb-6">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-800 transition-all duration-400 sm:group-hover:scale-110 sm:group-hover:bg-emerald-500/20 sm:group-hover:-rotate-3">
-                    <i className="ph-duotone ph-leaf text-xl sm:text-2xl"></i>
+          {/* Lưới sản phẩm */}
+          {loading ? (
+            <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="animate-pulse overflow-hidden rounded-2xl border border-brand-sand/80 bg-white"
+                >
+                  <div className="aspect-square w-full bg-brand-sand/60" />
+                  <div className="p-3 sm:p-4">
+                    <div className="h-3 w-1/3 rounded bg-brand-sand/60" />
+                    <div className="mt-2 h-5 w-3/4 rounded bg-brand-sand/60" />
+                    <div className="mt-3 h-4 w-1/2 rounded bg-brand-sand/50" />
                   </div>
-                  <div>
-                    <span className="text-[10px] font-mono tracking-widest uppercase text-emerald-800 font-semibold block">
-                      Cam Kết Nguồn Gốc
-                    </span>
-                    <h3 className="font-serif-display text-xl sm:text-3xl font-bold text-brand-charcoal sm:group-hover:text-emerald-950 transition-colors">
-                      Nguyên Liệu Thuần Khiết
-                    </h3>
-                  </div>
                 </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="mt-8 rounded-2xl border border-brand-sand bg-white/60 px-6 py-14 text-center">
+              <h3 className="font-serif-display text-2xl text-brand-charcoal">
+                Bộ sưu tập đang được chuẩn bị
+              </h3>
+              <p className="mt-2 text-sm text-stone-500">
+                Các mẻ nến thơm mới đang trong quá trình rót sáp và ủ hương thủ công.
+              </p>
+              <Link
+                to="/shop"
+                className="mt-5 inline-flex h-10 items-center rounded-full bg-brand-charcoal px-6 text-xs font-semibold uppercase tracking-wider text-white"
+              >
+                Ghé cửa hàng
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
+              {filteredProducts.map((product) => {
+                const hasDiscount = Number(product.original_price) > Number(product.base_price);
 
-                {/* Body Paragraph */}
-                <p className="text-stone-600 text-xs sm:text-base leading-relaxed mb-6 sm:mb-8 max-w-xl">
-                  Sử dụng 100% sáp cọ và sáp đậu nành hữu cơ tự nhiên, hòa quyện cùng tinh dầu thiên nhiên cao cấp tuyển chọn. Ngọn lửa cháy đều êm ái, hoàn toàn không sinh khói đen độc hại và giữ trọn vẹn đặc tính trị liệu của mùi hương.
-                </p>
-              </div>
+                return (
+                  <article
+                    key={`${selectedCategoryFilter}-${product._id}`}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-brand-sand/85 bg-white shadow-[0_2px_14px_rgba(44,24,16,0.04)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#D4C2AB] hover:shadow-[0_14px_30px_-12px_rgba(44,24,16,0.12)]"
+                  >
+                    <div className="relative aspect-square overflow-hidden bg-brand-warmIvory">
+                      <Link to={`/product/${product._id}`} className="block size-full">
+                        {product.image ? (
+                          <img
+                            src={getImageUrl(product.image)}
+                            alt={product.name}
+                            loading="lazy"
+                            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div className="flex size-full items-center justify-center text-xs text-stone-400">
+                            Chưa có ảnh
+                          </div>
+                        )}
+                      </Link>
 
-              {/* Artisan Material Specs Grid */}
-              <div className="grid grid-cols-3 divide-x divide-stone-200 border-y border-stone-200/70 py-3 lg:gap-4 lg:divide-x-0 lg:border-t lg:border-b-0 lg:pt-6 lg:pb-0">
-                <div className="px-2 text-center lg:rounded-xl lg:border lg:border-stone-200/60 lg:bg-stone-50 lg:p-3 lg:text-left">
-                  <span className="text-[10px] sm:text-[11px] font-mono text-stone-500 uppercase block">Sáp Nến</span>
-                  <span className="text-[11px] sm:text-sm font-semibold text-brand-charcoal block mt-0.5">100% Sáp Cây</span>
-                </div>
-                <div className="px-2 text-center lg:rounded-xl lg:border lg:border-stone-200/60 lg:bg-stone-50 lg:p-3 lg:text-left">
-                  <span className="text-[10px] sm:text-[11px] font-mono text-stone-500 uppercase block">Bấc Nến</span>
-                  <span className="text-[11px] sm:text-sm font-semibold text-brand-charcoal block mt-0.5">Cotton Sạch</span>
-                </div>
-                <div className="px-2 text-center lg:rounded-xl lg:border lg:border-stone-200/60 lg:bg-stone-50 lg:p-3 lg:text-left">
-                  <span className="text-[10px] sm:text-[11px] font-mono text-stone-500 uppercase block">Khói Độc</span>
-                  <span className="text-[11px] sm:text-sm font-semibold text-emerald-800 block mt-0.5">0% Muội Than</span>
-                </div>
+                      {product.tag && (
+                        <span
+                          className="absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white"
+                          style={{ backgroundColor: resolveTagColor(product.tag, product.tag_color) }}
+                        >
+                          {product.tag}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-label="Thêm vào yêu thích"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleWishlist(product, navigate);
+                        }}
+                        className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-white/90 text-stone-700 backdrop-blur-xs transition-colors hover:bg-white hover:text-rose-600 cursor-pointer"
+                      >
+                        <i
+                          className={`${isInWishlist(product._id)
+                            ? 'ph-fill ph-heart text-rose-600'
+                            : 'ph ph-heart'
+                            } text-[15px]`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-3 sm:p-4">
+                      <p className="truncate text-[10px] uppercase tracking-[0.12em] text-stone-500 sm:text-[10.5px]">
+                        {typeof product.category === 'string'
+                          ? product.category
+                          : product.category?.name || 'Nến thơm thủ công'}
+                        {product.volume ? ` · ${product.volume}` : ''}
+                      </p>
+
+                      <Link
+                        to={`/product/${product._id}`}
+                        className="mt-1 block transition-colors group-hover:text-brand-burgundy"
+                      >
+                        <h3
+                          className="line-clamp-1 font-serif-display text-lg font-semibold leading-snug text-brand-charcoal transition-colors group-hover:text-brand-burgundy sm:text-[20px]"
+                          title={product.name}
+                        >
+                          {product.name}
+                        </h3>
+                      </Link>
+
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="text-[14.5px] font-bold text-brand-burgundy sm:text-[15.5px]">
+                            {product.base_price?.toLocaleString('vi-VN')}đ
+                          </span>
+                          {hasDiscount && (
+                            <span className="text-xs text-stone-400 line-through">
+                              {Number(product.original_price).toLocaleString('vi-VN')}đ
+                            </span>
+                          )}
+                        </div>
+
+                        <Link
+                          to={`/product/${product._id}`}
+                          aria-label={`Chọn mua ${product.name}`}
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brand-sand bg-brand-cream/60 text-stone-700 transition-colors group-hover:border-brand-charcoal group-hover:bg-brand-charcoal group-hover:text-white"
+                        >
+                          <i className="ph ph-shopping-cart text-[15px]" />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. TRẢI NGHIỆM MÙI HƯƠNG — Editorial 2 cột sạch */}
+      <section
+        className="border-b border-brand-sand/80 bg-brand-warmIvory/70 py-14 sm:py-22"
+        data-purpose="mindfulness-philosophy"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-16">
+            <div className="lg:col-span-5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-brand-terracotta">
+                Trải nghiệm mùi hương
+              </p>
+              <h2 className="mt-3 font-serif-display text-3xl font-normal leading-[1.12] text-brand-charcoal sm:text-5xl">
+                Một ngọn lửa nhỏ,{' '}
+                <span className="italic text-brand-burgundy">đổi nhịp cả không gian.</span>
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-stone-600 sm:text-[15px]">
+                Mỗi hũ nến Candlet được cân đo thủ công từ sáp thực vật và tinh dầu tuyển chọn —
+                lan tỏa dịu nhẹ, dễ chịu khi thư giãn một mình hay dành làm quà tặng.
+              </p>
+              <div className="mt-6">
+                <Link
+                  to="/guide"
+                  className="inline-flex items-center gap-2 border-b border-brand-charcoal/40 pb-1 text-xs font-semibold uppercase tracking-[0.14em] text-brand-charcoal transition-colors hover:border-brand-burgundy hover:text-brand-burgundy"
+                >
+                  <span>Xem hướng dẫn chăm sóc nến</span>
+                  <i className="ph-bold ph-arrow-right text-xs" />
+                </Link>
               </div>
             </div>
 
-            {/* Right Column: 2 Stacked Cards */}
-            <div className="flex flex-col divide-y divide-stone-200 lg:col-span-5 lg:gap-8 lg:divide-y-0">
-              {/* Card 02: Multi-layer Scent Symphony */}
-              <div
-                onMouseMove={handleSpotlightMove}
-                className="spotlight-card card-hover-lift group reveal-on-scroll reveal-delay-200 relative flex-1 overflow-hidden pb-10 pt-7 lg:rounded-3xl lg:border lg:border-stone-200/80 lg:bg-white/85 lg:p-8 lg:pb-9 lg:shadow-xs lg:backdrop-blur-xs lg:hover:border-amber-400/40"
-              >
-                {/* Background Watermark */}
-                <span className="absolute -top-3 right-3 font-serif-display text-5xl sm:text-8xl font-light text-stone-200/50 select-none sm:group-hover:text-amber-950/10 transition-colors pointer-events-none">
-                  02
-                </span>
-
-                <div className="flex items-center gap-3.5 mb-4">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-700 transition-all duration-400 sm:group-hover:scale-110 sm:group-hover:bg-amber-500/20 sm:group-hover:rotate-3">
-                    <i className="ph-duotone ph-wind text-xl"></i>
-                  </div>
+            <ol className="divide-y divide-brand-sand border-y border-brand-sand lg:col-span-7">
+              {RITUAL_STEPS.map((step) => (
+                <li
+                  key={step.no}
+                  className="grid grid-cols-[48px_1fr] items-baseline gap-4 py-6 sm:grid-cols-[64px_1fr] sm:py-7"
+                >
+                  <span className="font-serif-display text-2xl font-medium text-brand-terracotta sm:text-3xl">
+                    {step.no}
+                  </span>
                   <div>
-                    <span className="text-[10px] font-mono tracking-widest uppercase text-amber-800 font-semibold block">
-                      Nghệ Thuật Mùi Hương
-                    </span>
-                    <h3 className="font-serif-display text-xl sm:text-2xl font-bold text-brand-charcoal sm:group-hover:text-amber-950 transition-colors">
-                      Hương Thơm Nồng Nàn
+                    <h3 className="font-serif-display text-xl font-semibold text-brand-charcoal sm:text-2xl">
+                      {step.title}
                     </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{step.desc}</p>
                   </div>
-                </div>
-
-                <p className="text-stone-600 text-xs sm:text-sm leading-relaxed mb-5">
-                  Mỗi ngọn nến mang tầng hương tràn đầy năng lượng giúp kích thích cảm hứng sáng tạo và tìm lại bình yên nội tại qua 3 nốt hương chuyển động tinh tế.
-                </p>
-
-                {/* Scent Layer 3-Step Journey */}
-                <div className="pt-3 border-t border-stone-200/70">
-                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
-                    <div className="p-2 rounded-xl bg-amber-500/8 border border-amber-500/20 flex flex-col items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mb-1"></span>
-                      <span className="text-[9.5px] sm:text-[10px] font-mono text-amber-900/80 uppercase">Hương Đầu</span>
-                      <span className="text-[11px] sm:text-xs font-bold text-amber-950 mt-0.5">Khơi Mở</span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-amber-500/8 border border-amber-500/20 flex flex-col items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-600 mb-1"></span>
-                      <span className="text-[9.5px] sm:text-[10px] font-mono text-amber-900/80 uppercase">Hương Giữa</span>
-                      <span className="text-[11px] sm:text-xs font-bold text-amber-950 mt-0.5">Vỗ Về</span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-amber-500/8 border border-amber-500/20 flex flex-col items-center">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-700 mb-1"></span>
-                      <span className="text-[9.5px] sm:text-[10px] font-mono text-amber-900/80 uppercase">Hương Cuối</span>
-                      <span className="text-[11px] sm:text-xs font-bold text-amber-950 mt-0.5">Lắng Sâu</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card 03: Relaxation Ritual & Self-Care */}
-              <div
-                onMouseMove={handleSpotlightMove}
-                className="spotlight-card card-hover-lift group reveal-on-scroll reveal-delay-300 relative flex-1 overflow-hidden pb-7 pt-10 lg:rounded-3xl lg:border lg:border-stone-200/80 lg:bg-white/85 lg:p-8 lg:pb-9 lg:shadow-xs lg:backdrop-blur-xs lg:hover:border-rose-400/40"
-              >
-                {/* Background Watermark */}
-                <span className="absolute -top-3 right-3 font-serif-display text-5xl sm:text-8xl font-light text-stone-200/50 select-none sm:group-hover:text-rose-950/10 transition-colors pointer-events-none">
-                  03
-                </span>
-
-                <div className="flex items-center gap-3.5 mb-4">
-                  <div className="w-11 h-11 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-brand-burgundy transition-all duration-400 sm:group-hover:scale-110 sm:group-hover:bg-rose-500/20 sm:group-hover:rotate-3">
-                    <i className="ph-duotone ph-flower-lotus text-xl"></i>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-mono tracking-widest uppercase text-brand-burgundy font-semibold block">
-                      Nghi Thức Chữa Lành
-                    </span>
-                    <h3 className="font-serif-display text-xl sm:text-2xl font-bold text-brand-charcoal sm:group-hover:text-brand-burgundy transition-colors">
-                      Nuông Chiều Bản Thân
-                    </h3>
-                  </div>
-                </div>
-
-                <p className="text-stone-600 text-xs sm:text-sm leading-relaxed mb-4">
-                  Dành tặng chính mình khoảng lặng dịu êm sau ngày dài. Ánh nến ấm cùng hương thơm nhẹ nhàng giúp không gian trở nên thư thái và dễ chịu hơn.
-                </p>
-
-                {/* Relaxation ritual preview */}
-                <div className="p-3 rounded-xl bg-brand-cream border border-dashed border-rose-300/70 flex items-center gap-3">
-                  <i className="ph-fill ph-sparkle text-brand-burgundy text-base shrink-0"></i>
-                  <p className="text-[12px] italic font-serif-display text-stone-700 leading-snug">
-                    “Thắp nến, hít thở sâu và dành vài phút thật chậm cho riêng mình.”
-                  </p>
-                </div>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
@@ -1103,414 +1127,221 @@ export default function ShopHome() {
         </div>
       </section>
 
-      {/* BEGIN: ProductCollectionSection */}
-      <section className="dashed-grid-border relative overflow-hidden border-b-8 border-stone-100 bg-brand-cream py-10 sm:border-b sm:border-dashed sm:py-24" data-purpose="product-collection" id="collection">
-        {/* Ambient Subtle Warmth */}
-        <div className="absolute -top-24 right-1/4 w-96 h-96 rounded-full bg-amber-100/40 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 -left-20 w-80 h-80 rounded-full bg-rose-100/30 blur-3xl pointer-events-none"></div>
-
-        <div className="max-w-7xl mx-auto px-3 sm:px-8 relative z-10">
-          {/* Section Header: Editorial & Atmospheric */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 mb-6 sm:mb-12">
-            <div className="reveal-on-scroll max-w-2xl">
-              <div className="mb-3 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-stone-700 sm:rounded-full sm:border sm:border-stone-300/60 sm:bg-stone-200/60 sm:px-3 sm:py-1 sm:text-[11px] sm:tracking-[0.2em]">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                Bộ Sưu Tập Thủ Công Mới Nhất
-              </div>
-              <h2 className="font-serif-display text-3xl sm:text-5xl lg:text-6xl text-brand-charcoal tracking-tight font-normal leading-[1.15]">
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner">Khám phá bộ sưu tập</span>
-                </span>
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner reveal-delay-200 italic font-light text-brand-burgundy">thắp sáng tâm hồn</span>
-                </span>
-              </h2>
-              <p className="text-stone-600 text-xs sm:text-base leading-relaxed mt-2 sm:mt-4 font-normal">
-                Chế tác từ sáp thực vật hòa quyện cùng những tầng hương được tuyển chọn kỹ lưỡng. Mỗi sản phẩm được rót tay để mang đến ánh sáng ấm áp và trải nghiệm hương thơm trọn vẹn.
+      {/* 5. QUÀ TẶNG DOANH NGHIỆP & ĐẶT SỈ — Kết nối cả 3 trang báo giá */}
+      <section
+        className="border-b border-brand-sand/80 bg-brand-warmIvory/55 py-14 sm:py-22"
+        data-purpose="corporate-custom-intro"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="grid gap-12 lg:grid-cols-12 lg:items-start lg:gap-16">
+            <div className="lg:col-span-5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-brand-terracotta">
+                Candlet Custom &amp; Wholesale
               </p>
+              <h2 className="mt-3 font-serif-display text-3xl font-normal leading-[1.1] text-brand-charcoal sm:text-5xl">
+                Quà tặng sự kiện &amp;{' '}
+                <span className="italic text-brand-burgundy">báo giá đối tác.</span>
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-stone-600 sm:text-[15px]">
+                Dành cho doanh nghiệp, tiệc cưới, sự kiện và cửa hàng muốn đặt sản phẩm mang dấu ấn
+                thương hiệu riêng. Candlet đồng hành từ chọn mẫu, thử hương đến hoàn thiện bao bì.
+              </p>
+
+              <dl className="mt-7 grid grid-cols-2 gap-y-5 border-y border-brand-sand py-5">
+                {[
+                  ['10+', 'Đơn tối thiểu linh hoạt'],
+                  [`${customPageConfig.scents.length}`, 'Mùi hương tuyển chọn'],
+                  [`${String(customPageConfig.cups.length).padStart(2, '0')}`, 'Mẫu cốc & màu sắc'],
+                  ['85K', 'Nến custom 200ml từ'],
+                ].map(([val, label], i) => (
+                  <div key={label} className={i % 2 ? 'border-l border-brand-sand pl-5' : 'pr-4'}>
+                    <dt className="font-serif-display text-2xl font-semibold text-brand-burgundy sm:text-3xl">
+                      {val}
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-stone-600">{label}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                <Link
+                  to="/custom-candles"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-burgundy px-6 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-brand-deepWine"
+                >
+                  <span>Xem catalogue Custom</span>
+                  <i className="ph-bold ph-arrow-right text-xs" />
+                </Link>
+                <a
+                  href={customPageConfig.contact.zaloUrl || `https://zalo.me/${customPageConfig.contact.zaloPhone}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="border-b border-brand-burgundy/40 pb-1 text-xs font-semibold uppercase tracking-wider text-brand-burgundy transition-colors hover:border-brand-burgundy"
+                >
+                  Nhắn Zalo tư vấn
+                </a>
+              </div>
             </div>
 
-            <div className="reveal-on-scroll reveal-delay-200 hidden sm:flex items-center gap-4 shrink-0">
-              <Link
-                to="/shop"
-                className="group inline-flex items-center gap-3 px-6 py-3 rounded-full bg-brand-charcoal text-white sm:hover:bg-brand-burgundy text-xs font-semibold tracking-widest uppercase transition-all duration-300 shadow-sm sm:hover:shadow-lg sm:hover:-translate-y-0.5"
-              >
-                <span>Xem Tất Cả Sản Phẩm</span>
-                <i className="ph-bold ph-arrow-right transition-transform duration-300 sm:group-hover:translate-x-1"></i>
-              </Link>
-            </div>
-          </div>
-
-          {/* Quick Category Filter Pills */}
-          <div className="halloween-category-filters flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-5 -mx-3 px-3 sm:mx-0 sm:px-0">
-            {[
-              { id: 'all', label: 'Tất Cả', icon: 'ph-squares-four' },
-              { id: 'bestseller', label: 'Bán Chạy Nhất', icon: 'ph-fire' },
-              { id: 'scented', label: 'Nến Thơm', icon: 'ph-flame' },
-              { id: 'gift', label: 'Set Quà Tặng', icon: 'ph-gift' },
-            ].map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategoryFilter(cat.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition-all cursor-pointer ${selectedCategoryFilter === cat.id
-                  ? 'bg-brand-charcoal text-white shadow-sm'
-                  : 'bg-white/80 sm:hover:bg-white text-stone-600 border border-stone-200/80'
-                  }`}
-              >
-                <i className={`ph-bold ${cat.icon} text-xs ${selectedCategoryFilter === cat.id ? 'text-amber-300' : 'text-stone-400'}`}></i>
-                <span>{cat.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Product Grid: Modern Boutique Showcase (2 cột trên mobile, 4 cột trên desktop) */}
-          {loading ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="rounded-2xl sm:rounded-3xl bg-white/70 border border-stone-200/70 p-3 sm:p-5 animate-pulse">
-                  <div className="w-full aspect-square sm:aspect-[4/4.2] rounded-xl sm:rounded-2xl bg-stone-200/60 mb-3 sm:mb-4"></div>
-                  <div className="h-3 sm:h-4 bg-stone-200/60 rounded w-1/2 mb-2 sm:mb-3"></div>
-                  <div className="h-4 sm:h-6 bg-stone-200/60 rounded w-3/4 mb-3 sm:mb-4"></div>
-                  <div className="h-8 sm:h-10 bg-stone-200/40 rounded-xl"></div>
-                </div>
+            <div className="divide-y divide-brand-sand border-y border-brand-sand lg:col-span-7">
+              {WHOLESALE_LINES.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="group flex items-center gap-4 py-5 transition-colors sm:gap-6 sm:py-6"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    loading="lazy"
+                    className="size-20 shrink-0 rounded-xl object-cover sm:size-24"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand-terracotta">
+                      {item.price}
+                    </p>
+                    <h3 className="mt-1 font-serif-display text-xl font-semibold text-brand-charcoal transition-colors group-hover:text-brand-burgundy sm:text-2xl">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-stone-600 sm:text-[13.5px]">
+                      {item.desc}
+                    </p>
+                  </div>
+                  <i className="ph-bold ph-arrow-up-right shrink-0 text-base text-stone-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-burgundy" />
+                </Link>
               ))}
             </div>
-          ) : products.length === 0 ? (
-            <div className="p-10 sm:p-16 rounded-2xl sm:rounded-3xl bg-white/60 border border-dashed border-stone-300 text-center max-w-xl mx-auto reveal-on-scroll">
-              <h3 className="font-serif-display text-xl sm:text-2xl text-stone-800 font-bold mb-2">Bộ sưu tập đang được chuẩn bị</h3>
-              <p className="text-xs sm:text-sm text-stone-500 mb-6">Những mẻ nến thơm mới đang trong quá trình rót sáp và ủ hương thủ công. Vui lòng ghé lại sau!</p>
-              <Link to="/shop" className="inline-block px-6 py-2.5 rounded-full bg-brand-charcoal text-white text-xs font-semibold tracking-widest uppercase">
-                Ghé thăm cửa hàng
-              </Link>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-              {products
-                .filter(product => {
-                  if (selectedCategoryFilter === 'all') return true;
-                  if (selectedCategoryFilter === 'bestseller') {
-                    return (product.tag && (product.tag.toLowerCase().includes('bán chạy') || product.tag.toLowerCase().includes('hot') || product.tag.toLowerCase().includes('best'))) || Number(product.avgRating) >= 4.8;
-                  }
-                  if (selectedCategoryFilter === 'scented') {
-                    const category = typeof product.category === 'string' ? product.category : product.category?.name;
-                    return !category || category.toLowerCase().includes('nến');
-                  }
-                  if (selectedCategoryFilter === 'gift') {
-                    return product.name?.toLowerCase().includes('quà') || product.name?.toLowerCase().includes('set') || product.category?.name?.toLowerCase().includes('quà');
-                  }
-                  return true;
-                })
-                .slice(0, 4)
-                .map((product, index) => {
-                  const ratingValue = Math.round(Number(product.avgRating) || 5);
-                  const hasDiscount = Number(product.original_price) > Number(product.base_price);
-
-                  return (
-                    <div
-                      key={`${selectedCategoryFilter}-${product._id}`}
-                      style={{ animationDelay: `${index * 65}ms` }}
-                      className="product-filter-enter group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-stone-100 bg-white shadow-[0_4px_20px_rgba(28,25,23,0.04)] transition-all duration-300 ease-out sm:rounded-[24px] sm:hover:-translate-y-1 sm:hover:border-stone-200 sm:hover:shadow-[0_16px_32px_-10px_rgba(28,25,23,0.11)]"
-                    >
-                      {/* Khung ảnh tối giản */}
-                      <div className="relative aspect-square overflow-hidden bg-[#F7F5F2]">
-                        <Link to={`/product/${product._id}`} className="block size-full">
-                          {product.image ? (
-                            <img
-                              alt={product.name}
-                              className="size-full object-cover transition-transform duration-500 ease-out sm:group-hover:scale-[1.04]"
-                              src={getImageUrl(product.image)}
-                            />
-                          ) : (
-                            <div className="flex size-full items-center justify-center bg-stone-100 text-xs text-stone-400">
-                              Chưa có ảnh
-                            </div>
-                          )}
-                        </Link>
-
-                        {/* Nhãn tag có màu theo cấu hình sản phẩm */}
-                        {product.tag && (
-                          <span
-                            className="absolute left-2.5 top-2.5 z-10 rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-white shadow-sm sm:left-3 sm:top-3 sm:text-[9.5px]"
-                            style={{ backgroundColor: resolveTagColor(product.tag, product.tag_color) }}
-                          >
-                            {product.tag}
-                          </span>
-                        )}
-
-                        {/* Nút yêu thích tròn trắng tinh tế */}
-                        <button
-                          type="button"
-                          aria-label="Thêm vào yêu thích"
-                          className="absolute right-2.5 top-2.5 z-10 flex size-8 cursor-pointer items-center justify-center rounded-full bg-white text-stone-700 shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-colors duration-200 active:scale-90 sm:right-3 sm:top-3 sm:size-8.5 sm:hover:text-rose-500"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            toggleWishlist(product, navigate);
-                          }}
-                        >
-                          <i className={`${isInWishlist(product._id) ? 'ph-fill ph-heart text-rose-500' : 'ph ph-heart'} text-[16px]`} />
-                        </button>
-                      </div>
-
-                      {/* Nội dung tối giản 3 dòng: Tên đậm -> 5 sao vàng -> Giá & nút giỏ hàng */}
-                      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
-                        <Link
-                          to={`/product/${product._id}`}
-                          className="block transition-colors duration-200 sm:group-hover:text-brand-burgundy"
-                        >
-                          <h3
-                            className="line-clamp-1 font-jakarta text-[13.5px] font-semibold leading-snug text-stone-900 transition-colors duration-200 sm:text-[15px] sm:group-hover:text-brand-burgundy"
-                            title={product.name}
-                          >
-                            {product.name}
-                          </h3>
-                        </Link>
-
-                        {/* Hàng 5 sao vàng tươi + số lượt đánh giá */}
-                        <div className="mt-1.5 flex items-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <i
-                              key={star}
-                              className={`ph-fill ph-star text-[11px] sm:text-xs ${star <= ratingValue ? 'text-amber-400' : 'text-stone-200'
-                                }`}
-                            />
-                          ))}
-                          <span className="ml-1 text-[11px] text-stone-400">
-                            ({product.reviewCount || 0})
-                          </span>
-                        </div>
-
-                        {/* Hàng đáy: Giá & giá gốc cùng dòng + nút giỏ hàng tròn nhẹ */}
-                        <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
-                          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                            <span className="font-jakarta text-[14.5px] font-bold leading-none tracking-[-0.015em] text-brand-burgundy sm:text-[16px]">
-                              {product.base_price?.toLocaleString('vi-VN')}
-                              <span className="text-[11px] font-semibold">đ</span>
-                            </span>
-                            {hasDiscount && (
-                              <span className="text-[11px] text-stone-400 line-through leading-none">
-                                {Number(product.original_price).toLocaleString('vi-VN')}đ
-                              </span>
-                            )}
-                          </div>
-
-                          <Link
-                            to={`/product/${product._id}`}
-                            aria-label={`Chọn mua ${product.name}`}
-                            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-stone-200/90 bg-white text-stone-700 shadow-[0_1px_4px_rgba(0,0,0,0.04)] transition-colors duration-200 active:scale-90 sm:size-9 sm:group-hover:border-brand-charcoal sm:group-hover:bg-brand-charcoal sm:group-hover:text-white"
-                          >
-                            <i className="ph ph-shopping-cart text-[16px]" />
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-
-          {/* Nút Xem Tất Cả trên Mobile */}
-          <div className="mt-6 text-center sm:hidden">
-            <Link
-              to="/shop"
-              className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-full border border-brand-charcoal text-brand-charcoal text-xs font-bold uppercase tracking-wider sm:hover:bg-brand-charcoal sm:hover:text-white transition-all shadow-2xs active:scale-98"
-            >
-              <span>Xem Tất Cả Nến Thơm ({products.length})</span>
-              <i className="ph-bold ph-arrow-right"></i>
-            </Link>
           </div>
         </div>
       </section>
 
-      {/* BEGIN: WhatMakesUsDifferentSection */}
+      {/* 6. CÂU CHUYỆN XƯỞNG RÓT TAY — 1 mảng nền trầm sâu duy nhất, ảnh sạch 100% */}
       <section
-        ref={storySectionRef}
-        className="relative overflow-hidden py-14 sm:py-28 bg-gradient-to-br from-[#2D1214] via-[#431A1E] to-[#240D10] text-[#f9f9f9]"
+        className="bg-brand-deepWine py-16 text-[#F4EBE2] sm:py-24"
         data-purpose="brand-differentiation"
         id="story"
       >
-        {/* Hiệu ứng tàn lửa ánh nến vàng ấm bay lên lấp lánh (60fps, tự nghỉ khi khuất màn hình) */}
-        <CandleAtmosphereCanvas variant="ember" className="opacity-90" />
-
-        {/* Ambient atmospheric warm glows */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-amber-500/15 rounded-full blur-[100px] pointer-events-none"></div>
-        <div className="absolute top-1/2 right-0 w-[460px] h-[460px] bg-[#9A3412]/20 rounded-full blur-[110px] pointer-events-none"></div>
-        <div className="absolute -bottom-24 left-1/3 w-80 h-80 bg-amber-400/15 rounded-full blur-[90px] pointer-events-none"></div>
-
-        {/* Subtle radial lighting layer */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/[0.04] via-transparent to-transparent pointer-events-none"></div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
-
-            {/* Left Content Column */}
-            <div className="lg:col-span-5 space-y-5 sm:space-y-7 reveal-from-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/25 text-amber-300 text-[10.5px] sm:text-[11px] font-bold uppercase tracking-widest shadow-inner">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                <span>Giá Trị Cốt Lõi</span>
-              </div>
-
-              <h2 className="font-serif-display text-3xl sm:text-5xl lg:text-6xl font-normal leading-[1.15] text-white tracking-tight">
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner">Điều Tạo Nên Sự Khác Biệt</span>
-                </span>
-                <span className="reveal-mask">
-                  <span className="reveal-mask-inner reveal-delay-200 italic font-light text-amber-200/90 font-serif">Của Candlet</span>
-                </span>
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+            <div className="lg:col-span-5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-amber-300/85">
+                Xưởng rót tay tại Việt Nam
+              </p>
+              <h2 className="mt-3 font-serif-display text-3xl font-normal leading-[1.12] text-white sm:text-5xl">
+                Làm chậm từng mẻ nhỏ,{' '}
+                <span className="italic text-amber-200/90">giữ trọn hương thơm thật.</span>
               </h2>
-
-              <p className="text-xs sm:text-base text-[#E5D2CD] leading-relaxed font-normal">
-                Dù bạn đang tìm kiếm một món quà tinh tế gửi người thân yêu hay muốn nuông chiều chính mình, chúng tôi luôn mở ra không gian thư thái nhất với nghệ thuật hương thơm thuần khiết.
+              <p className="mt-5 text-sm leading-7 text-[#D8C5BC] sm:text-[15px]">
+                Mỗi mẻ sáp tại Candlet được cân đo thủ công, canh chuẩn ngưỡng nhiệt để tinh dầu
+                hòa quyện tự nhiên và mặt sáp mịn phẳng mà không cần phụ gia công nghiệp.
               </p>
 
-              {/* 3 Core Pillars List */}
-              <div className="space-y-2.5 sm:space-y-3.5 pt-1">
-                <div className="flex items-start gap-2.5 sm:gap-3 text-xs sm:text-[13px] text-[#D8C0B8] p-2 rounded-xl sm:hover:bg-white/5 transition-all duration-300 group">
-                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 border border-amber-400/20 sm:group-hover:scale-110 sm:group-hover:bg-amber-400/25 transition-all duration-300">
-                    <i className="ph-bold ph-check text-xs"></i>
-                  </span>
-                  <span><strong className="text-white font-semibold sm:group-hover:text-amber-200 transition-colors">100% Sáp Thực Vật & Sáp Ong:</strong> Không chứa paraffin độc hại, độ tan chảy chậm và không sinh muội than.</span>
-                </div>
+              <ul className="mt-7 divide-y divide-white/12 border-y border-white/12 text-xs text-[#E4D5CD] sm:text-[13.5px]">
+                <li className="py-3.5">
+                  <strong className="font-semibold text-white">Sáp đậu nành &amp; sáp ong tự nhiên</strong>{' '}
+                  — không paraffin, độ tan chảy êm và an toàn cho phòng kín.
+                </li>
+                <li className="py-3.5">
+                  <strong className="font-semibold text-white">Bấc cotton nguyên chất không chì</strong>{' '}
+                  — ngọn lửa ổn định, hạn chế tối đa muội than.
+                </li>
+                <li className="py-3.5">
+                  <strong className="font-semibold text-white">Hũ thủy tinh chịu nhiệt tái sử dụng</strong>{' '}
+                  — dễ vệ sinh sau khi dùng hết để cắm hoa hoặc đựng đồ nhỏ.
+                </li>
+              </ul>
 
-                <div className="flex items-start gap-2.5 sm:gap-3 text-xs sm:text-[13px] text-[#D8C0B8] p-2 rounded-xl sm:hover:bg-white/5 transition-all duration-300 group">
-                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 border border-amber-400/20 sm:group-hover:scale-110 sm:group-hover:bg-amber-400/25 transition-all duration-300">
-                    <i className="ph-bold ph-check text-xs"></i>
-                  </span>
-                  <span><strong className="text-white font-semibold sm:group-hover:text-amber-200 transition-colors">Bấc Nến Tự Nhiên Không Chì:</strong> Ngọn lửa êm dịu, âm thanh tí tách thư thái và an toàn cho phòng kín.</span>
-                </div>
-
-                <div className="flex items-start gap-2.5 sm:gap-3 text-xs sm:text-[13px] text-[#D8C0B8] p-2 rounded-xl sm:hover:bg-white/5 transition-all duration-300 group">
-                  <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 border border-amber-400/20 sm:group-hover:scale-110 sm:group-hover:bg-amber-400/25 transition-all duration-300">
-                    <i className="ph-bold ph-check text-xs"></i>
-                  </span>
-                  <span><strong className="text-white font-semibold sm:group-hover:text-amber-200 transition-colors">Rót Tay Thủ Công Tỉ Mẩn:</strong> Mỗi hũ nến là một tác phẩm được chăm chút tỉ mẩn bởi đôi bàn tay nghệ nhân Việt.</span>
-                </div>
-              </div>
-
-              <div className="pt-2 sm:pt-3 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-                <a
-                  href="#collection"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#FDE68A] to-[#F59E0B] sm:hover:from-white sm:hover:to-amber-100 text-brand-deepWine px-7 py-3.5 text-xs font-bold tracking-widest uppercase rounded-full shadow-lg shadow-black/25 sm:hover:shadow-amber-500/25 sm:hover:scale-[1.03] active:scale-[0.98] transition-all duration-300 btn-shimmer"
+              <div className="mt-8 flex flex-wrap items-center gap-5">
+                <Link
+                  to="/stories"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-amber-100 px-6 text-xs font-semibold uppercase tracking-wider text-brand-deepWine transition-colors hover:bg-white"
                 >
-                  <span>Khám Phá Bộ Sưu Tập</span>
-                  <i className="ph-bold ph-arrow-right text-xs"></i>
-                </a>
+                  <span>Đọc câu chuyện Candlet</span>
+                  <i className="ph-bold ph-arrow-right text-xs" />
+                </Link>
                 <Link
                   to="/shop"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-xs font-bold text-amber-200/90 sm:hover:text-white uppercase tracking-widest px-4 py-3 transition-all duration-300 underline-offset-4 sm:hover:underline"
+                  className="border-b border-amber-200/40 pb-1 text-xs font-semibold uppercase tracking-wider text-amber-100 transition-colors hover:border-white hover:text-white"
                 >
-                  <span>Xem Cửa Hàng</span>
-                  <i className="ph ph-caret-right text-xs"></i>
+                  Ghé cửa hàng
                 </Link>
               </div>
             </div>
 
-            {/* Right Cards Showcase */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-7">
+            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:col-span-7">
+              <figure>
+                <img
+                  src="/story-botanicals.jpg"
+                  alt="Cân sáp đậu nành tự nhiên thủ công tại xưởng Candlet"
+                  loading="lazy"
+                  className="aspect-[3/4] w-full rounded-2xl object-cover"
+                />
+                <figcaption className="mt-3 text-[11px] tracking-wide text-[#C9B5AB]">
+                  01 · Cân sáp đậu nành nguyên chất theo từng mẻ nhỏ
+                </figcaption>
+              </figure>
 
-              {/* Card 1: Nguồn Thảo Dược & Chiết Xuất Bản Địa */}
-              <div ref={storyCardLeftRef} className="will-change-transform">
-                <div
-                  onMouseMove={handleSpotlightMove}
-                  className="spotlight-card spotlight-card-dark card-hover-lift group reveal-on-scroll reveal-delay-100 relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] p-0 shadow-xl backdrop-blur-md transition-all duration-500 sm:hover:border-amber-400/50 sm:hover:bg-white/[0.1] sm:hover:shadow-2xl sm:hover:shadow-amber-950/50 sm:p-5"
-                >
-                  <div className="relative mb-0 aspect-[16/10] overflow-hidden bg-stone-900 shadow-inner sm:mb-4 sm:aspect-[4/5] sm:rounded-xl">
-                    <img
-                      alt="Nguồn thảo mộc và sáp đậu nành thiên nhiên Candlet"
-                      className="w-full h-full object-cover sm:group-hover:scale-108 transition-transform duration-700 ease-out"
-                      src="/story-botanicals.jpg"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 opacity-80 sm:group-hover:opacity-60 transition-opacity"></div>
-
-                    {/* Glass Tag Badge */}
-                    <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-black/45 backdrop-blur-md border border-white/20 text-white text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1.5 shadow-sm sm:group-hover:border-amber-400/40 transition-colors">
-                      <i className="ph-fill ph-leaf text-amber-300 text-xs"></i>
-                      <span>Nguồn An Toàn</span>
-                    </div>
-
-                    <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 bg-amber-400/90 text-stone-950 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 sm:px-2.5 rounded-full shadow-md font-mono sm:group-hover:scale-105 transition-transform">
-                      100% Organic
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 p-4 sm:p-0">
-                    <h4 className="font-serif-display text-xl sm:text-2xl font-semibold text-white sm:group-hover:text-amber-200 transition-colors">
-                      Chiết Xuất Bản Địa
-                    </h4>
-                    <p className="text-xs sm:text-[13px] text-[#D8C0B8] leading-relaxed font-normal">
-                      Sáp đậu nành thực vật kết hợp cùng hoa khô, vỏ quế và tinh dầu thơm organic thuần khiết, mang lại nốt hương sâu lắng và an lành.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card 2: Rót Nến Thủ Công & Bền Vững (Staggered offset + Scroll Parallax) */}
-              <div ref={storyCardRightRef} className="will-change-transform sm:translate-y-8">
-                <div
-                  onMouseMove={handleSpotlightMove}
-                  className="spotlight-card spotlight-card-dark card-hover-lift group reveal-on-scroll reveal-delay-200 relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] p-0 shadow-xl backdrop-blur-md transition-all duration-500 sm:hover:border-amber-400/50 sm:hover:bg-white/[0.1] sm:hover:shadow-2xl sm:hover:shadow-amber-950/50 sm:p-5"
-                >
-                  <div className="relative mb-0 aspect-[16/10] overflow-hidden bg-stone-900 shadow-inner sm:mb-4 sm:aspect-[4/5] sm:rounded-xl">
-                    <img
-                      alt="Nghệ nhân rót nến thủ công Candlet"
-                      className="w-full h-full object-cover sm:group-hover:scale-108 transition-transform duration-700 ease-out"
-                      src="/story-craft.jpg"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 opacity-80 sm:group-hover:opacity-60 transition-opacity"></div>
-
-                    {/* Glass Tag Badge */}
-                    <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-black/45 backdrop-blur-md border border-white/20 text-white text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1.5 shadow-sm sm:group-hover:border-amber-400/40 transition-colors">
-                      <i className="ph-fill ph-hands-clapping text-amber-300 text-xs"></i>
-                      <span>Nghệ Thuật Thủ Công</span>
-                    </div>
-
-                    <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 bg-amber-400/90 text-stone-950 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 sm:px-2.5 rounded-full shadow-md font-mono sm:group-hover:scale-105 transition-transform">
-                      Handmade in VN
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 p-4 sm:p-0">
-                    <h4 className="font-serif-display text-xl sm:text-2xl font-semibold text-white sm:group-hover:text-amber-200 transition-colors">
-                      Rót Tay Tỉ Mỉ
-                    </h4>
-                    <p className="text-xs sm:text-[13px] text-[#D8C0B8] leading-relaxed font-normal">
-                      Từng mẻ sáp được nấu chảy và canh nhiệt độ rót thủ công chuẩn xác vào hũ thủ tinh chịu nhiệt, dễ dàng tái chế trọn đời.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
+              <figure className="mt-6 sm:mt-10">
+                <img
+                  src="/story-craft.jpg"
+                  alt="Rót sáp nến thủ công vào hũ thủy tinh hổ phách Candlet"
+                  loading="lazy"
+                  className="aspect-[3/4] w-full rounded-2xl object-cover"
+                />
+                <figcaption className="mt-3 text-[11px] tracking-wide text-[#C9B5AB]">
+                  02 · Canh chuẩn nhiệt độ rót tay vào hũ thủy tinh
+                </figcaption>
+              </figure>
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* BEGIN: NewsletterSection */}
-      <section className="dashed-grid-border relative overflow-hidden border-b-8 border-stone-100 bg-white py-12 sm:border-b sm:border-dashed sm:bg-[#f9f9f9] sm:py-24" data-purpose="newsletter-signup">
-        <NewsletterCanvas />
-        <div className="max-w-4xl mx-auto px-4 text-center relative z-10 reveal-on-scroll">
-          <span className="text-xs font-bold uppercase tracking-widest text-brand-gold mb-2 sm:mb-3 block">Thư Thông Báo Candlet</span>
-          <h2 className="font-serif-display text-3xl sm:text-5xl lg:text-6xl text-brand-charcoal leading-tight font-normal mb-3 sm:mb-4">
-            <span className="reveal-mask">
-              <span className="reveal-mask-inner">Luôn là người đầu tiên biết đến —</span>
-            </span>
-            <span className="reveal-mask">
-              <span className="reveal-mask-inner reveal-delay-200 italic font-light">Đăng ký nhận bản tin</span>
-            </span>
-          </h2>
-          <p className="text-xs sm:text-sm text-stone-600 max-w-[512px] mx-auto mb-8 sm:mb-10 leading-relaxed font-normal">
-            Đăng ký để nhận thông báo sớm nhất về các mùi hương độc bản theo mùa cùng mã giảm giá 15% cho đơn hàng tiếp theo.
+      {/* 7. BẢN TIN CANDLET — Tối giản, tinh tế, phản hồi ngay trên trang */}
+      <section
+        className="bg-brand-cream py-16 sm:py-22"
+        data-purpose="newsletter-signup"
+      >
+        <div className="mx-auto max-w-2xl px-4 text-center sm:px-8">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-brand-terracotta">
+            Bản tin Candlet
           </p>
-          <form onSubmit={submitNewsletter} className="max-w-[448px] mx-auto flex items-center border-b border-stone-800 focus-within:border-brand-burgundy pb-2.5 transition-colors group/form" data-purpose="email-form">
-            <input className="w-full bg-transparent border-none text-stone-900 placeholder:text-stone-400 text-sm focus:ring-0 focus:outline-none px-2" placeholder="Nhập địa chỉ email của bạn..." required="" type="email" />
-            <button aria-label="Đăng ký nhận tin" className="text-brand-charcoal sm:hover:text-brand-burgundy transition-all p-2 sm:group-hover/form:scale-110 sm:hover:scale-125 active:scale-95 cursor-pointer" type="submit">
-              <i className="ph ph-arrow-up-right text-xl font-bold transition-transform sm:group-hover/form:translate-x-0.5 sm:group-hover/form:-translate-y-0.5"></i>
-            </button>
-          </form>
-          <p className="text-[10.5px] sm:text-[11px] text-stone-400 mt-4">Cam kết không gửi thư rác. Bạn có thể hủy nhận bất kỳ lúc nào.</p>
+          <h2 className="mt-3 font-serif-display text-3xl font-normal leading-tight text-brand-charcoal sm:text-5xl">
+            Nhận tin về những mẻ hương mới theo mùa
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-stone-600">
+            Cập nhật bộ sưu tập giới hạn và ưu đãi dành riêng cho thành viên — cam kết không gửi thư
+            rác.
+          </p>
+
+          {newsletterSubmitted ? (
+            <div className="mt-8 rounded-2xl border border-brand-sand bg-white px-6 py-4 text-sm text-brand-burgundy">
+              Cảm ơn bạn đã đăng ký. Candlet sẽ gửi thông tin bộ sưu tập mới đến email của bạn.
+            </div>
+          ) : (
+            <form
+              onSubmit={handleNewsletterSubmit}
+              className="mx-auto mt-8 flex max-w-md items-center gap-3 border-b border-brand-charcoal/50 pb-2 focus-within:border-brand-burgundy"
+              data-purpose="email-form"
+            >
+              <input
+                type="email"
+                required
+                value={newsletterEmail}
+                onChange={(e) => setNewsletterEmail(e.target.value)}
+                placeholder="Nhập địa chỉ email của bạn"
+                className="w-full border-none bg-transparent px-1 py-1.5 text-sm text-brand-charcoal placeholder:text-stone-400 focus:outline-none focus:ring-0"
+              />
+              <button
+                type="submit"
+                className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-charcoal transition-colors hover:text-brand-burgundy cursor-pointer"
+              >
+                <span>Đăng ký</span>
+                <i className="ph-bold ph-arrow-right text-xs" />
+              </button>
+            </form>
+          )}
         </div>
       </section>
-    </>
+    </div>
   );
 }
