@@ -74,6 +74,7 @@ const ChristmasTreeMark = ({ className = '' }) => (
 export default function ShopLayout() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [openNavDropdown, setOpenNavDropdown] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shopAddress, setShopAddress] = useState('');
   const [unfinishedOrderCount, setUnfinishedOrderCount] = useState(0);
@@ -192,12 +193,21 @@ export default function ShopLayout() {
   useEffect(() => {
     setMobileMenuOpen(false);
     setShowDropdown(false);
+    setOpenNavDropdown(null);
   }, [location.pathname]);
 
   const navLinks = [
     { label: 'Trang Chủ', path: '/' },
     { label: 'Cửa Hàng Nến', path: '/shop' },
-    { label: 'Nến Custom', path: '/custom-candles' },
+    {
+      label: 'Quà Tặng & Sỉ',
+      path: '/custom-candles',
+      children: [
+        { label: 'Nến Custom Doanh Nghiệp', desc: 'Cốc, nắp, mùi & tem riêng', path: '/custom-candles' },
+        { label: 'Sáp thơm Sunflower', desc: 'Lẻ 34K · Sỉ từ 15K', path: '/sunflower-wax' },
+        { label: 'Nến thơm tạo hình hoa', desc: '5 mẫu hoa · Sỉ từ 10 bông', path: '/flower-candles' },
+      ],
+    },
     { label: 'Cẩm Nang', path: '/guide' },
     { label: 'Câu Chuyện', path: '/stories' },
   ];
@@ -277,7 +287,64 @@ export default function ShopLayout() {
             {/* NAVIGATION MENU (Ở giữa - Layout căn giữa tinh tế với Pill hover) */}
             <nav className="hidden lg:flex items-center space-x-1.5 xl:space-x-2 text-xs font-semibold tracking-wider uppercase">
               {navLinks.map(link => {
-                const isActive = location.pathname === link.path;
+                const hasChildren = Array.isArray(link.children) && link.children.length > 0;
+                const isActive = hasChildren
+                  ? link.children.some(child => location.pathname === child.path)
+                  : location.pathname === link.path;
+
+                if (hasChildren) {
+                  const isOpen = openNavDropdown === link.label;
+                  return (
+                    <div
+                      key={link.label}
+                      className="relative"
+                      onMouseEnter={() => setOpenNavDropdown(link.label)}
+                      onMouseLeave={() => setOpenNavDropdown(null)}
+                    >
+                      <Link
+                        to={link.path}
+                        onClick={() => setOpenNavDropdown(null)}
+                        className={`relative inline-flex items-center gap-1 px-4 py-2 rounded-full transition-all duration-300 ${isActive
+                          ? 'text-brand-burgundy bg-brand-burgundy/8 font-bold shadow-2xs'
+                          : 'text-stone-700 sm:hover:text-brand-burgundy sm:hover:bg-stone-100/80'
+                          }`}
+                      >
+                        <span>{link.label}</span>
+                        <i className={`ph-bold ph-caret-down text-[11px] transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}></i>
+                      </Link>
+
+                      <div
+                        className={`absolute left-1/2 top-full z-50 w-64 -translate-x-1/2 pt-2.5 transition-all duration-200 ${
+                          isOpen
+                            ? 'pointer-events-auto visible opacity-100'
+                            : 'pointer-events-none invisible opacity-0'
+                        }`}
+                      >
+                        <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white/98 p-1.5 shadow-[0_18px_45px_rgba(44,24,16,0.14)] backdrop-blur-xl normal-case tracking-normal">
+                          {link.children.map((child) => {
+                            const childActive = location.pathname === child.path;
+                            return (
+                              <Link
+                                key={child.path}
+                                to={child.path}
+                                onClick={() => setOpenNavDropdown(null)}
+                                className={`block rounded-xl px-3.5 py-2.5 transition-colors ${
+                                  childActive
+                                    ? 'bg-[#FAF5EE] text-brand-burgundy'
+                                    : 'text-stone-700 hover:bg-stone-50 hover:text-brand-burgundy'
+                                }`}
+                              >
+                                <span className="block text-[12.5px] font-bold leading-snug">{child.label}</span>
+                                <span className="mt-0.5 block text-[11px] font-normal text-stone-500">{child.desc}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={link.label}
@@ -575,7 +642,48 @@ export default function ShopLayout() {
             {/* Mobile Nav Links */}
             <div className="py-6 space-y-2 flex-1">
               {navLinks.map(link => {
-                const isActive = location.pathname === link.path;
+                const hasChildren = Array.isArray(link.children) && link.children.length > 0;
+                const isActive = hasChildren
+                  ? link.children.some(child => location.pathname === child.path)
+                  : location.pathname === link.path;
+
+                if (hasChildren) {
+                  return (
+                    <div key={link.label} className="space-y-1.5">
+                      <Link
+                        to={link.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${isActive
+                          ? 'bg-[#FAF5EE] text-brand-burgundy font-bold border border-amber-200/60'
+                          : 'text-stone-700 sm:hover:bg-stone-50'
+                          }`}
+                      >
+                        <span>{link.label}</span>
+                        <i className="ph-bold ph-caret-down text-xs opacity-60"></i>
+                      </Link>
+                      <div className="ml-4 space-y-1 border-l border-stone-200 pl-3">
+                        {link.children.map((child) => {
+                          const childActive = location.pathname === child.path;
+                          return (
+                            <Link
+                              key={child.path}
+                              to={child.path}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`block rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                                childActive
+                                  ? 'bg-[#FAF5EE] text-brand-burgundy font-bold'
+                                  : 'text-stone-600 hover:bg-stone-50'
+                              }`}
+                            >
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={link.label}
@@ -821,6 +929,8 @@ export default function ShopLayout() {
                   {[
                     { to: '/shop', label: 'Cửa hàng nến' },
                     { to: '/custom-candles', label: 'Quà tặng Custom' },
+                    { to: '/sunflower-wax', label: 'Báo giá Sáp Sunflower' },
+                    { to: '/flower-candles', label: 'Báo giá Nến hoa' },
                     { to: '/guide', label: 'Cẩm nang nến' },
                     { to: '/stories', label: 'Câu chuyện Candlet' },
                   ].map((item) => (

@@ -32,6 +32,30 @@ const isProductOutOfStock = (product) => product?.stock !== null
   && product?.stock !== undefined
   && Number(product.stock) <= 0;
 
+const WHOLESALE_SHORTCUTS = [
+  {
+    to: '/custom-candles',
+    eyebrow: 'Đặt theo yêu cầu',
+    title: 'Nến Custom Doanh Nghiệp',
+    meta: 'Tùy chọn cốc, nắp, mùi & tem riêng',
+    image: '/custom-catalogue/official/cup-amber.webp',
+  },
+  {
+    to: '/sunflower-wax',
+    eyebrow: 'Lẻ & Sỉ · Từ 15K',
+    title: 'Sáp thơm Sunflower',
+    meta: 'Thẻ sáp treo phòng · Lẻ 34K · Sỉ từ 10c',
+    image: '/quotes/sunflower/sunflower-1.png',
+  },
+  {
+    to: '/flower-candles',
+    eyebrow: 'Lẻ & Sỉ · Từ 12K',
+    title: 'Nến thơm tạo hình hoa',
+    meta: '5 mẫu hoa · Không que & kèm que',
+    image: '/quotes/flower-candles/flower-1.png',
+  },
+];
+
 export default function ShopPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -248,6 +272,47 @@ export default function ShopPage() {
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Lối tắt sản phẩm Quà Tặng & Sỉ */}
+      <section className="mx-auto max-w-7xl border-b border-brand-warmIvory px-3 py-3 sm:px-8 sm:py-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-[#9A6728]">
+            Quà tặng &amp; Đặt sỉ
+          </span>
+          <span className="hidden text-[11px] text-stone-500 sm:inline">
+            Báo giá sự kiện, doanh nghiệp &amp; cá nhân hóa
+          </span>
+        </div>
+
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5 md:grid md:grid-cols-3 md:gap-3.5 md:overflow-visible md:pb-0">
+          {WHOLESALE_SHORTCUTS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="group flex min-w-[265px] shrink-0 items-center gap-3 rounded-2xl border border-[#E8DEC9] bg-white/95 p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C5944E] hover:bg-[#FFFBF4] hover:shadow-[0_8px_24px_rgba(44,24,16,0.08)] md:min-w-0 md:p-3"
+            >
+              <img
+                src={item.image}
+                alt={item.title}
+                loading="lazy"
+                className="size-14 shrink-0 rounded-xl object-cover sm:size-16"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#A26E2D]">
+                  {item.eyebrow}
+                </p>
+                <h2 className="mt-0.5 truncate font-serif-display text-[15px] font-bold text-brand-charcoal transition-colors group-hover:text-brand-burgundy sm:text-base">
+                  {item.title}
+                </h2>
+                <p className="mt-0.5 truncate text-[11px] text-stone-500">
+                  {item.meta}
+                </p>
+              </div>
+              <i className="ph-bold ph-arrow-up-right shrink-0 text-sm text-stone-400 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-burgundy" />
+            </Link>
+          ))}
         </div>
       </section>
 

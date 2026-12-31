@@ -52,6 +52,8 @@ import ShopGuide from './pages/shop/ShopGuide';
 import ShopStories from './pages/shop/ShopStories';
 import ShopStoryDetail from './pages/shop/ShopStoryDetail';
 import CorporateGifts from './pages/shop/CorporateGifts';
+import SunflowerQuote from './pages/shop/SunflowerQuote';
+import FlowerCandleQuote from './pages/shop/FlowerCandleQuote';
 import LegalPage from './pages/shop/LegalPage';
 import { WebsiteThemeProvider } from './hooks/useWebsiteTheme';
 import AIAssistant from './components/AIAssistant';
@@ -113,6 +115,8 @@ export default function App() {
             <Route path="about" element={<ShopStories />} />
             <Route path="custom-candles" element={<CorporateGifts />} />
             <Route path="qua-tang-doanh-nghiep" element={<Navigate to="/custom-candles" replace />} />
+            <Route path="sunflower-wax" element={<SunflowerQuote />} />
+            <Route path="flower-candles" element={<FlowerCandleQuote />} />
             <Route path="privacy-policy" element={<LegalPage type="privacy" />} />
             <Route path="chinh-sach-quyen-rieng" element={<Navigate to="/privacy-policy" replace />} />
             <Route path="copyright-ownership" element={<LegalPage type="copyright" />} />

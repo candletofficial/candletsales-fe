@@ -56,6 +56,14 @@ const PUBLIC_ROUTES = {
     title: 'Nến Custom và Quà Tặng Doanh Nghiệp | Candlet',
     description: 'Đặt nến thơm custom, quà tặng doanh nghiệp và quà sự kiện theo mùi hương, cốc, nắp, nhãn và bao bì riêng tại Candlet.',
   },
+  '/sunflower-wax': {
+    title: 'Báo Giá Sỉ Sáp Thơm Treo Phòng Sunflower | Candlet',
+    description: 'Bảng giá sỉ sáp thơm treo phòng Sunflower từ 15.000đ/chiếc, quy cách đóng gói và đặt hàng cá nhân hóa theo yêu cầu tại Candlet.',
+  },
+  '/flower-candles': {
+    title: 'Báo Giá Nến Thơm Tạo Hình Hoa | Candlet',
+    description: 'Danh mục 5 mẫu nến thơm tạo hình hoa (Mẫu đơn, Tulip, Hoa cúc, Hoa hồng) kèm bảng giá bán lẻ và bán sỉ từ 10 bông tại Candlet.',
+  },
   '/privacy-policy': {
     title: 'Chính Sách Quyền Riêng Tư | Candlet Shop',
     description: 'Chính sách thu thập, sử dụng, lưu trữ và bảo vệ thông tin cá nhân của khách hàng tại Candlet Shop.',
